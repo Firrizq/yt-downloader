@@ -168,7 +168,7 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           REPO="${GITHUB_REPOSITORY}"
           if gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
-            gh release edit "${TAG}" --repo "${REPO}" --notes-file release_notes.md
+            gh release edit "${TAG}" --repo "${REPO}" --draft=false --notes-file release_notes.md
             gh release upload "${TAG}" release-files/* --repo "${REPO}" --clobber
           else
             gh release create "${TAG}" release-files/* --repo "${REPO}" --title "ytdl-f ${TAG}" --notes-file release_notes.md

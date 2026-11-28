@@ -27,39 +27,37 @@ $ ytdl-f mp4 https://www.youtube.com/watch?v=aqz-KE-bpKQ
 
 ## Install (Windows, macOS, Linux)
 
-### 1. Install `ytdl-f`
-
-**With [`uv`](https://docs.astral.sh/uv/) (recommended — works on Windows, macOS, Linux):**
+### macOS & Linux — Homebrew (Recommended)
+Automatically installs `ytdl-f` along with **FFmpeg** and **Deno**:
 ```bash
-uv tool install git+https://github.com/Firrizq/yt-downloader.git
+brew install Firrizq/tap/ytdl-f
 ```
 
-**With [`pipx`](https://pipx.pypa.io/):**
-```bash
-pipx install git+https://github.com/Firrizq/yt-downloader.git
-```
+### Windows, macOS & Linux — `uv` / `pipx` / `pip`
+1. Install `ytdl-f`:
+   ```bash
+   # With uv (recommended)
+   uv tool install git+https://github.com/Firrizq/yt-downloader.git
 
-**With `pip` (Python 3.10+):**
-```bash
-pip install git+https://github.com/Firrizq/yt-downloader.git
-```
+   # Or with pipx / pip
+   pipx install git+https://github.com/Firrizq/yt-downloader.git
+   pip install git+https://github.com/Firrizq/yt-downloader.git
+   ```
+   *(You can also download the standalone `ytdl-f-windows-x64.zip` from [GitHub Releases](https://github.com/Firrizq/yt-downloader/releases/latest).)*
 
-*(Once published to PyPI, users can simply run `uv tool install ytdl-f` or `pipx install ytdl-f`.)*
-
-### 2. Install FFmpeg & a JS Runtime (`deno` or `node`)
-
-- **Windows** *(in a regular, non-Administrator PowerShell)*:
-  ```powershell
-  winget install Gyan.FFmpeg DenoLand.Deno
-  ```
-- **macOS**:
-  ```bash
-  brew install ffmpeg deno
-  ```
-- **Linux (Ubuntu / Debian)**:
-  ```bash
-  sudo apt install -y ffmpeg && curl -fsSL https://deno.land/install.sh | sh
-  ```
+2. Install FFmpeg & a JS Runtime (`deno` or `node`) if you didn't install via Homebrew:
+   - **Windows** *(in a regular, non-Administrator PowerShell)*:
+     ```powershell
+     winget install Gyan.FFmpeg DenoLand.Deno
+     ```
+   - **macOS**:
+     ```bash
+     brew install ffmpeg deno
+     ```
+   - **Linux (Ubuntu / Debian)**:
+     ```bash
+     sudo apt install -y ffmpeg && curl -fsSL https://deno.land/install.sh | sh
+     ```
 
 > If you already have **Node.js** installed, Deno is optional — `ytdl-f` detects either automatically.
 
