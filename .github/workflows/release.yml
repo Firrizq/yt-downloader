@@ -162,7 +162,13 @@ jobs:
           EOF
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          body_path: release_notes.md
-          files: release-files/*
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" --notes-file release_notes.md
+            gh release upload "${TAG}" release-files/* --clobber
+          else
+            gh release create "${TAG}" release-files/* --title "ytdl-f ${TAG}" --notes-file release_notes.md
+          fi
