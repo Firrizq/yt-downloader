@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15
             target: macos-arm64
             ext: tar.gz
             sep: ":"
@@ -49,17 +49,7 @@ jobs:
           pip install . pyinstaller
 
       - name: Build standalone ytdl-f binary
-        run: |
-          pyinstaller --onefile --clean --name ytdl-f \
-            --add-data "src/ytdl_f/index.html${{ matrix.sep }}ytdl_f" \
-            --collect-submodules yt_dlp \
-            --collect-data yt_dlp \
-            --hidden-import uvicorn.logging \
-            --hidden-import uvicorn.loops.auto \
-            --hidden-import uvicorn.protocols.http.auto \
-            --hidden-import uvicorn.protocols.websockets.auto \
-            --hidden-import uvicorn.lifespan.on \
-            src/ytdl_f/__main__.py
+        run: pyinstaller --onefile --clean --name ytdl-f --add-data "src/ytdl_f/index.html${{ matrix.sep }}ytdl_f" --collect-submodules yt_dlp --collect-data yt_dlp --hidden-import uvicorn.logging --hidden-import uvicorn.loops.auto --hidden-import uvicorn.protocols.http.auto --hidden-import uvicorn.protocols.websockets.auto --hidden-import uvicorn.lifespan.on src/ytdl_f/__main__.py
 
       - name: Smoke test binary (Unix)
         if: runner.os != 'Windows'
