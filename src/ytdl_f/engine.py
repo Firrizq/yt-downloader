@@ -535,13 +535,15 @@ def build_quality_presets(info: dict[str, Any], ffmpeg_installed: bool) -> dict[
         if not candidates:
             continue
 
-        def video_rank(f: dict[str, Any]) -> tuple[int, int, float, float]:
+        def video_rank(f: dict[str, Any]) -> tuple[int, int, int, float, float]:
+            proto = (f.get("protocol") or "").lower()
+            is_https = 1 if proto in ("https", "http") else 0
             vc = (f.get("vcodec") or "").lower()
             is_h264 = 1 if (vc.startswith("avc") or "h264" in vc) else 0
             is_mp4 = 1 if (f.get("ext") or "").lower() == "mp4" else 0
             fps = float(f.get("fps") or 0)
             tbr = float(f.get("vbr") or f.get("tbr") or 0)
-            return (is_h264, is_mp4, fps, tbr)
+            return (is_https, is_h264, is_mp4, fps, tbr)
 
         chosen = max(candidates, key=video_rank)
         has_audio = chosen.get("acodec") not in (None, "none")
@@ -985,17 +987,33 @@ def download_media(
         if q_clean.isdigit():
             res_int = int(q_clean)
             if ffmpeg_installed:
-                opts["format"] = (
-                    f"bv*[height<={res_int}][vcodec^=avc1]+ba[ext=m4a]/"
-                    f"bv*[height<={res_int}]+ba/b[height<={res_int}]"
-                )
+                # Sort by target resolution FIRST so 4K/2K (VP9/AV1) are never downgraded to 1080p H.264,
+                # while still preferring direct HTTPS + H.264 at resolutions where H.264 exists (<=1080p).
+                opts["format"] = "bv*+ba[ext=m4a]/bv*+ba/b"
+                opts["format_sort"] = [
+                    f"res:{res_int}",
+                    "fps",
+                    "proto:https",
+                    "vcodec:h264",
+                    "acodec:m4a",
+                    "ext:mp4:m4a",
+                ]
             else:
                 opts["format"] = f"b[ext=mp4][height<={res_int}]/b[height<={res_int}]/b"
+                opts["format_sort"] = [f"res:{res_int}", "proto:https", "ext:mp4"]
             quality_label = f"{res_int}p MP4"
             res_suffix = f" ({res_int}p)"
         else:
             if ffmpeg_installed:
-                opts["format"] = "bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b"
+                opts["format"] = "bv*+ba[ext=m4a]/bv*+ba/b"
+                opts["format_sort"] = [
+                    "res",
+                    "fps",
+                    "proto:https",
+                    "vcodec:h264",
+                    "acodec:m4a",
+                    "ext:mp4:m4a",
+                ]
             else:
                 opts["format"] = "b[ext=mp4]/b"
             quality_label = "Best MP4"
