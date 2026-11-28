@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ytdl-f"
+version = "1.0.0"
+description = "Fast local YouTube video & audio downloader CLI (+ optional web UI) powered by yt-dlp and FFmpeg"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+  { name = "Firrizq" },
+]
+keywords = ["youtube", "downloader", "yt-dlp", "ffmpeg", "cli", "mp4", "mp3", "m4a"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Multimedia :: Video",
+  "Topic :: Multimedia :: Sound/Audio",
+]
+dependencies = [
+  "yt-dlp>=2025.1.0",
+  "mutagen>=1.47.0",
+  "fastapi>=0.115.0",
+  "uvicorn>=0.32.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/Firrizq/yt-downloader"
+Repository = "https://github.com/Firrizq/yt-downloader"
+Issues = "https://github.com/Firrizq/yt-downloader/issues"
+
+[project.scripts]
+ytdl-f = "ytdl_f.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ytdl_f"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/ytdl_f/index.html" = "ytdl_f/index.html"

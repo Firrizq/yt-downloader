@@ -1,0 +1,313 @@
+"""Local FastAPI Web UI backend (`ytdl-f ui`) sharing the core ytdl_f engine."""
+
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import json
+import mimetypes
+import os
+import platform
+import socket
+import subprocess
+import threading
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any, Literal
+
+import uvicorn
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
+from pydantic import BaseModel, Field
+
+from ytdl_f import __version__
+from ytdl_f.config import get_default_download_dir
+from ytdl_f.engine import (
+    DownloadCancelled,
+    detect_dependencies,
+    download_media,
+    extract_video_info,
+    resolve_save_dir,
+    validate_media_url,
+)
+
+INDEX_HTML_PATH = Path(__file__).resolve().parent / "index.html"
+DOWNLOADED_FILES: dict[str, Path] = {}
+ALLOWED_SAVE_DIRS: set[Path] = {get_default_download_dir().resolve()}
+
+app = FastAPI(
+    title="ytdl-f Local Web UI",
+    version=__version__,
+    docs_url=None,
+    redoc_url=None,
+)
+
+
+class InfoRequest(BaseModel):
+    url: str = Field(..., min_length=1, max_length=2048)
+
+
+class OpenFolderRequest(BaseModel):
+    filepath: str | None = None
+    filename: str | None = None
+    save_dir: str | None = None
+
+
+@app.get("/", response_class=HTMLResponse)
+async def serve_index() -> HTMLResponse:
+    if not INDEX_HTML_PATH.exists():
+        raise HTTPException(status_code=500, detail="Bundled index.html not found.")
+    return HTMLResponse(content=INDEX_HTML_PATH.read_text(encoding="utf-8"))
+
+
+@app.get("/api/health")
+async def api_health(refresh: bool = Query(default=False)) -> dict[str, Any]:
+    return await asyncio.to_thread(detect_dependencies, refresh)
+
+
+@app.post("/api/info")
+async def api_info(payload: InfoRequest) -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(extract_video_info, payload.url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/thumbnail")
+async def api_thumbnail(url: str = Query(..., min_length=8, max_length=2048)) -> Response:
+    try:
+        validated = validate_media_url(url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    parsed = urllib.parse.urlparse(validated)
+    if parsed.scheme != "https":
+        raise HTTPException(status_code=400, detail="Only HTTPS thumbnails are supported.")
+
+    def _fetch_image() -> tuple[bytes, str]:
+        try:
+            infos = socket.getaddrinfo(parsed.hostname, 443, type=socket.SOCK_STREAM)
+            for info_item in infos:
+                ip = ipaddress.ip_address(info_item[4][0])
+                if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+                    raise HTTPException(status_code=403, detail="Blocked private thumbnail address.")
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail="Could not resolve thumbnail host.") from exc
+
+        req = urllib.request.Request(
+            validated,
+            headers={"User-Agent": "Mozilla/5.0", "Accept": "image/*"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            content_type = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
+            if not content_type.startswith("image/"):
+                raise HTTPException(status_code=415, detail="URL did not return an image.")
+            data = resp.read(10 * 1024 * 1024 + 1)
+            if len(data) > 10 * 1024 * 1024:
+                raise HTTPException(status_code=413, detail="Thumbnail too large.")
+            return data, content_type
+
+    try:
+        data, media_type = await asyncio.to_thread(_fetch_image)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Failed to fetch thumbnail.") from exc
+
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@app.get("/api/download")
+async def api_download(
+    request: Request,
+    url: str = Query(..., min_length=1, max_length=2048),
+    format_type: Literal["video", "audio"] = Query(default="video"),
+    resolution: str = Query(default="1080"),
+    save_dir: str | None = Query(default=None),
+) -> StreamingResponse:
+    def sse_encode(payload: dict[str, Any]) -> str:
+        return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+    async def event_stream():
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+        cancel_event = threading.Event()
+
+        def emit(event: dict[str, Any]) -> None:
+            loop.call_soon_threadsafe(queue.put_nowait, event)
+
+        def worker() -> None:
+            try:
+                result = download_media(
+                    url=url,
+                    format_type=format_type,
+                    quality=resolution,
+                    save_dir=save_dir,
+                    on_event=emit,
+                    cancel_event=cancel_event,
+                )
+                resolved_path = Path(result["filepath"]).resolve()
+                DOWNLOADED_FILES[resolved_path.name] = resolved_path
+                ALLOWED_SAVE_DIRS.add(resolved_path.parent)
+            except DownloadCancelled:
+                emit({"status": "cancelled", "message": "Download cancelled."})
+            except Exception as exc:
+                emit({"status": "error", "message": str(exc)})
+            finally:
+                loop.call_soon_threadsafe(queue.put_nowait, None)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+        try:
+            while True:
+                if await request.is_disconnected():
+                    cancel_event.set()
+                    break
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=15.0)
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+                    continue
+                if event is None:
+                    break
+                yield sse_encode(event)
+                if event.get("status") in ("done", "error", "cancelled"):
+                    break
+        except asyncio.CancelledError:
+            cancel_event.set()
+            raise
+        finally:
+            cancel_event.set()
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+def _locate_allowed_file(filename: str, save_dir: str | None = None) -> Path | None:
+    if not filename or Path(filename).name != filename or "/" in filename or "\\" in filename:
+        return None
+
+    registered = DOWNLOADED_FILES.get(filename)
+    if registered and registered.is_file():
+        return registered
+
+    ALLOWED_SAVE_DIRS.add(get_default_download_dir().resolve())
+    search_dirs: list[Path] = []
+    if save_dir:
+        try:
+            expanded = Path(os.path.expanduser(os.path.expandvars(save_dir))).resolve()
+            if expanded in ALLOWED_SAVE_DIRS:
+                search_dirs.append(expanded)
+        except Exception:
+            pass
+    search_dirs.extend(ALLOWED_SAVE_DIRS)
+
+    for base in search_dirs:
+        candidate = (base / filename).resolve()
+        if candidate.parent == base and candidate.is_file():
+            return candidate
+    return None
+
+
+@app.get("/api/file/{filename}")
+async def api_get_file(filename: str, save_dir: str | None = Query(default=None)) -> FileResponse:
+    target = _locate_allowed_file(filename, save_dir=save_dir)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Downloaded file not found.")
+    media_type, _ = mimetypes.guess_type(str(target))
+    return FileResponse(
+        path=str(target),
+        filename=target.name,
+        media_type=media_type or "application/octet-stream",
+    )
+
+
+@app.post("/api/open-folder")
+async def api_open_folder(payload: OpenFolderRequest) -> dict[str, Any]:
+    target_file: Path | None = None
+    target_dir: Path | None = None
+
+    if payload.filename:
+        target_file = _locate_allowed_file(payload.filename, save_dir=payload.save_dir)
+
+    if target_file is None and payload.filepath:
+        cand = Path(os.path.expanduser(payload.filepath)).resolve()
+        ALLOWED_SAVE_DIRS.add(get_default_download_dir().resolve())
+        if cand in DOWNLOADED_FILES.values() or any(
+            cand == d or cand.parent == d for d in ALLOWED_SAVE_DIRS
+        ):
+            if cand.is_file():
+                target_file = cand
+            elif cand.is_dir():
+                target_dir = cand
+
+    if target_file is None and target_dir is None and payload.save_dir:
+        try:
+            target_dir = resolve_save_dir(payload.save_dir)
+            ALLOWED_SAVE_DIRS.add(target_dir)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if target_file is None and target_dir is None:
+        raise HTTPException(status_code=404, detail="File or folder could not be found on disk.")
+
+    sys_platform = platform.system()
+    try:
+        if target_file and target_file.exists():
+            if sys_platform == "Darwin":
+                subprocess.Popen(["open", "-R", str(target_file)])
+            elif sys_platform == "Windows":
+                subprocess.Popen(["explorer", f"/select,{target_file}"])
+            else:
+                subprocess.Popen(["xdg-open", str(target_file.parent)])
+            opened_path = str(target_file)
+        else:
+            folder = target_dir or (target_file.parent if target_file else get_default_download_dir())
+            if not folder.exists():
+                raise HTTPException(status_code=404, detail="Target folder does not exist.")
+            if sys_platform == "Darwin":
+                subprocess.Popen(["open", str(folder)])
+            elif sys_platform == "Windows":
+                subprocess.Popen(["explorer", str(folder)])
+            else:
+                subprocess.Popen(["xdg-open", str(folder)])
+            opened_path = str(folder)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not open file manager: {exc}") from exc
+
+    return {"ok": True, "opened": opened_path}
+
+
+def run_server(host: str = "127.0.0.1", port: int = 8000) -> None:
+    print(f"\n  ytdl-f web UI running at http://{host}:{port}\n")
+    health = detect_dependencies()
+    if health["all_ok"]:
+        deps = health["dependencies"]
+        print(
+            f"  [ok] yt-dlp {deps['yt_dlp']['version']} | "
+            f"ffmpeg {deps['ffmpeg']['version']} | "
+            f"js: {deps['js_runtime']['active']}"
+        )
+    else:
+        print(f"  [warn] missing: {', '.join(health['missing'])}")
+        print(f"  install: {health['install_commands']['recommended']}")
+    print(f"  default folder: {get_default_download_dir()}\n")
+    uvicorn.run(app, host=host, port=port, log_level="info")

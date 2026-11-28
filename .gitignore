@@ -1,8 +1,11 @@
-# Python
+# Python & Packaging
 __pycache__/
 *.py[cod]
 *$py.class
 *.egg-info/
+dist/
+build/
+*.whl
 .venv/
 venv/
 env/

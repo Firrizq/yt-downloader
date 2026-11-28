@@ -1,30 +1,54 @@
-# TubeVault — Local YouTube Video & Audio Downloader
+# ytdl-f
 
-A fast, private, self-hosted YouTube video & audio downloader designed to run exclusively on your local machine (`localhost`). The entire application lives in just **two files** — a single-file FastAPI backend (`server.py`) and a zero-dependency monochrome developer-style web UI (`index.html`).
+A fast, cross-platform **YouTube video & audio downloader CLI** (with an optional local monochrome web UI) powered by `yt-dlp` and `ffmpeg`.
 
-## Features
+Type `ytdl-f mp4 <url>`, pick a quality by number, and the file downloads straight to your configured folder.
 
-- **Two-file architecture:** `server.py` (FastAPI + Uvicorn + `yt-dlp`) and `index.html` (inline HTML, CSS, vanilla JS, inline SVGs — zero build tools or CDN dependencies).
-- **4K / 2K / 1080p MP4 Downloads:** Automatically merges high-resolution H.264/best compatible video + AAC/M4A audio into clean `.mp4` files using FFmpeg.
-- **High-Quality Audio Extraction:** Download **MP3 (320kbps)** or **M4A (Best Original Audio)** with embedded thumbnail artwork and metadata tags.
-- **Modern YouTube Support:** Built-in `deno` / `node` JavaScript runtime detection and `ejs:github` support for YouTube signature challenges.
-- **Live SSE Progress:** Real-time percentage, download speed, ETA, FFmpeg merge status badge, and clean cancellation.
-- **Native Integration:** Customizable download folder (persisted in `localStorage`), one-click **Show in Folder** (Explorer / Finder / Linux file manager), and direct browser **Download File**.
-- **Adaptive UI:** Automatic OS dark/light theme with manual override, clipboard paste-to-fetch, skeleton shimmer states, and live engine health checks.
+```text
+$ ytdl-f mp4 https://www.youtube.com/watch?v=aqz-KE-bpKQ
+
+  Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film
+  Blender · 00:10:35 · 24.5M views
+  out: C:\Users\you\Downloads
+
+  [1]  2160p (4K)          MP4 · AV1 + AAC 60fps             ~2.10 GB
+  [2]  1440p (2K)          MP4 · VP9 + AAC 60fps             ~1.07 GB
+  [3]  1080p (Full HD)     MP4 · H.264 + AAC 60fps            ~591 MB ← default
+  [4]  720p (HD)           MP4 · H.264 + AAC 60fps            ~374 MB
+  [5]  480p                MP4 · H.264 + AAC                  ~127 MB
+  [6]  360p                MP4 · H.264 + AAC                 ~90.9 MB
+
+  Select quality [1-6] (Enter = 1080p (Full HD), q = cancel): 3
+  [████████████████████████] 100.0%  14.2 MiB/s  ETA 00:00
+  ✓ Saved C:\Users\you\Downloads\Big Buck Bunny 60fps 4K (1080p).mp4 (584.2 MB)
+```
 
 ---
 
-## Quick Start
+## Install (Windows, macOS, Linux)
 
-### 1. Clone the repository
+### 1. Install `ytdl-f`
+
+**With [`uv`](https://docs.astral.sh/uv/) (recommended — works on Windows, macOS, Linux):**
 ```bash
-git clone https://github.com/Firrizq/yt-downloader.git
-cd yt-downloader
+uv tool install git+https://github.com/Firrizq/yt-downloader.git
 ```
+
+**With [`pipx`](https://pipx.pypa.io/):**
+```bash
+pipx install git+https://github.com/Firrizq/yt-downloader.git
+```
+
+**With `pip` (Python 3.10+):**
+```bash
+pip install git+https://github.com/Firrizq/yt-downloader.git
+```
+
+*(Once published to PyPI, users can simply run `uv tool install ytdl-f` or `pipx install ytdl-f`.)*
 
 ### 2. Install FFmpeg & a JS Runtime (`deno` or `node`)
 
-- **Windows** *(run in a regular, **non-Administrator** PowerShell)*:
+- **Windows** *(in a regular, non-Administrator PowerShell)*:
   ```powershell
   winget install Gyan.FFmpeg DenoLand.Deno
   ```
@@ -37,69 +61,95 @@ cd yt-downloader
   sudo apt install -y ffmpeg && curl -fsSL https://deno.land/install.sh | sh
   ```
 
-> **Note:** If you already have **Node.js** installed, Deno is optional — the backend automatically uses whichever JS runtime is available.
-
-### 3. Run the app
-
-**Option A — Using [`uv`](https://docs.astral.sh/uv/) (easiest, zero manual `pip` setup):**
-```bash
-uv run server.py
-```
-
-**Option B — Using standard Python 3.10+:**
-```bash
-python -m venv .venv
-
-# Activate the virtual environment:
-# Windows (PowerShell):
-.venv\Scripts\Activate.ps1
-# macOS / Linux:
-source .venv/bin/activate
-
-pip install fastapi uvicorn yt-dlp
-python server.py
-```
-
-### 4. Open in your browser
-Navigate to **http://127.0.0.1:8000**
+> If you already have **Node.js** installed, Deno is optional — `ytdl-f` detects either automatically.
 
 ---
 
-## Configuration
+## Usage
 
-| Environment Variable | Default | Description |
-| --- | --- | --- |
-| `YTDL_HOST` | `127.0.0.1` | Host interface to bind. Keep `127.0.0.1` for local-only use. |
-| `YTDL_PORT` | `8000` | Port for the local web server. |
+On the **first time** you run `ytdl-f`, it prompts you once for your default download folder and saves it to:
+- **Windows:** `%APPDATA%\ytdl-f\config.json`
+- **macOS / Linux:** `~/.config/ytdl-f/config.json`
 
-Example (custom port):
+### Commands
+
 ```bash
-# macOS / Linux
-YTDL_PORT=8080 uv run server.py
+# Download video as MP4 (interactive numbered quality selector)
+ytdl-f mp4 <url>
 
-# Windows PowerShell
-$env:YTDL_PORT="8080"; uv run server.py
+# Extract audio as MP3 (choose 320 / 192 / 128 kbps; embeds cover art & tags)
+ytdl-f mp3 <url>
+
+# Download original M4A audio (embeds cover art & tags)
+ytdl-f m4a <url>
+
+# Skip interactive prompt (specify resolution, bitrate, or option number)
+ytdl-f mp4 <url> -q 1080
+ytdl-f mp3 <url> -q 320 -o ~/Music
+ytdl-f mp4 <url> -y
+
+# Change or view default download folder anytime
+ytdl-f config
+ytdl-f config --set ~/Videos
+ytdl-f config --reset
+
+# Check yt-dlp, FFmpeg, and Deno/Node status
+ytdl-f doctor
+
+# Launch the optional local monochrome Web UI (http://127.0.0.1:8000)
+ytdl-f ui --open
 ```
 
 ---
 
-## Project Structure
+## Publishing to Package Managers (Maintainer Guide)
 
-```text
-.
-├── server.py      # Single-file FastAPI backend (yt-dlp, FFmpeg muxing, SSE progress, file actions)
-├── index.html     # Single-file frontend UI (inline HTML, CSS, vanilla JS — zero external CDNs)
-├── README.md      # Setup & usage documentation
-└── .gitignore     # Ignores Python caches, virtualenvs, and accidental media files
+### PyPI (`uv tool install ytdl-f` / `pipx install ytdl-f`)
+```bash
+uv build
+uv publish
 ```
+
+### Homebrew Tap (`brew install Firrizq/tap/ytdl-f`)
+1. Create a repo named `Firrizq/homebrew-tap` with `Formula/ytdl-f.rb`:
+   ```ruby
+   class YtdlF < Formula
+     include Language::Python::Virtualenv
+
+     desc "Fast local YouTube video & audio downloader CLI"
+     homepage "https://github.com/Firrizq/yt-downloader"
+     url "https://github.com/Firrizq/yt-downloader/archive/refs/tags/v1.0.0.tar.gz"
+     sha256 "<TARBALL_SHA256>"
+     license "MIT"
+
+     depends_on "python@3.13"
+     depends_on "ffmpeg"
+     depends_on "deno"
+
+     def install
+       virtualenv_install_with_resources
+     end
+
+     test do
+       assert_match "ytdl-f", shell_output("#{bin}/ytdl-f --version")
+     end
+   end
+   ```
+2. Users on macOS/Linux install with `brew install Firrizq/tap/ytdl-f` (FFmpeg & Deno install automatically!).
 
 ---
 
-## Troubleshooting
+## Development
 
-- **YouTube fails to fetch or download a video:** YouTube frequently updates its player/signatures. Update `yt-dlp`:
-  - With `uv`: `uv run --upgrade server.py`
-  - With `pip`: `pip install -U yt-dlp`
-- **Windows `winget` permission error (`not permitted from an administrator context`):** Run `winget install Gyan.FFmpeg DenoLand.Deno` in a normal (non-Administrator) PowerShell window instead of an elevated one.
-- **Missing tools banner after installing FFmpeg/Deno:** Click **Re-check** in the UI. On Windows, `server.py` refreshes `PATH` directly from the Windows Registry automatically. On macOS/Linux, open a new terminal and restart `server.py`.
-- **Privacy & Legal Note:** This tool is intended strictly for personal, local use with content you have permission to download.
+```bash
+git clone https://github.com/Firrizq/yt-downloader.git
+cd yt-downloader
+uv tool install --editable .
+ytdl-f doctor
+```
+
+### Updating `yt-dlp`
+YouTube changes frequently — upgrade anytime with:
+```bash
+uv tool upgrade ytdl-f
+```
