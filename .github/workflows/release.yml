@@ -1,0 +1,178 @@
+name: Release ytdl-f Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            target: macos-arm64
+            ext: tar.gz
+            sep: ":"
+          - os: macos-15-intel
+            target: macos-x64
+            ext: tar.gz
+            sep: ":"
+          - os: ubuntu-latest
+            target: linux-x64
+            ext: tar.gz
+            sep: ":"
+          - os: windows-latest
+            target: windows-x64
+            ext: zip
+            sep: ";"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install package and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install . pyinstaller
+
+      - name: Build standalone ytdl-f binary
+        run: |
+          pyinstaller --onefile --clean --name ytdl-f \
+            --add-data "src/ytdl_f/index.html${{ matrix.sep }}ytdl_f" \
+            --collect-submodules yt_dlp \
+            --collect-data yt_dlp \
+            --hidden-import uvicorn.logging \
+            --hidden-import uvicorn.loops.auto \
+            --hidden-import uvicorn.protocols.http.auto \
+            --hidden-import uvicorn.protocols.websockets.auto \
+            --hidden-import uvicorn.lifespan.on \
+            src/ytdl_f/__main__.py
+
+      - name: Smoke test binary (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          ./dist/ytdl-f --version
+          ./dist/ytdl-f --help
+
+      - name: Smoke test binary (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          .\dist\ytdl-f.exe --version
+          .\dist\ytdl-f.exe --help
+
+      - name: Package archive (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p artifacts
+          tar -czf "artifacts/ytdl-f-${{ matrix.target }}.tar.gz" -C dist ytdl-f
+
+      - name: Package archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          Compress-Archive -Path dist\ytdl-f.exe -DestinationPath "artifacts\ytdl-f-${{ matrix.target }}.zip"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ytdl-f-${{ matrix.target }}
+          path: artifacts/*
+
+  release:
+    name: Create GitHub Release & Checksums
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Download all built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt & Homebrew formula snippet
+        id: sums
+        run: |
+          cd release-files
+          sha256sum ytdl-f-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#v}"
+          SHA_ARM64=$(grep "macos-arm64.tar.gz" SHA256SUMS.txt | awk '{print $1}')
+          SHA_X64=$(grep "macos-x64.tar.gz" SHA256SUMS.txt | awk '{print $1}')
+          SHA_LINUX=$(grep "linux-x64.tar.gz" SHA256SUMS.txt | awk '{print $1}')
+
+          cat <<EOF > ../release_notes.md
+          ## ytdl-f ${TAG}
+
+          ### Install via Homebrew (macOS & Linux)
+          \`\`\`bash
+          brew install Firrizq/tap/ytdl-f
+          \`\`\`
+
+          ### SHA-256 Checksums
+          \`\`\`text
+          $(cat SHA256SUMS.txt)
+          \`\`\`
+
+          <details>
+          <summary>Copy-paste <code>Formula/ytdl-f.rb</code> for <code>Firrizq/homebrew-tap</code></summary>
+
+          \`\`\`ruby
+          class YtdlF < Formula
+            desc "Fast local YouTube video & audio downloader CLI"
+            homepage "https://github.com/Firrizq/yt-downloader"
+            version "${VER}"
+
+            depends_on "ffmpeg"
+            depends_on "deno"
+
+            on_macos do
+              if Hardware::CPU.arm?
+                url "https://github.com/Firrizq/yt-downloader/releases/download/${TAG}/ytdl-f-macos-arm64.tar.gz"
+                sha256 "${SHA_ARM64}"
+              else
+                url "https://github.com/Firrizq/yt-downloader/releases/download/${TAG}/ytdl-f-macos-x64.tar.gz"
+                sha256 "${SHA_X64}"
+              end
+            end
+
+            on_linux do
+              url "https://github.com/Firrizq/yt-downloader/releases/download/${TAG}/ytdl-f-linux-x64.tar.gz"
+              sha256 "${SHA_LINUX}"
+            end
+
+            def install
+              bin.install "ytdl-f"
+            end
+
+            test do
+              assert_match "ytdl-f", shell_output("#{bin}/ytdl-f --version")
+            end
+          end
+          \`\`\`
+          </details>
+          EOF
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release_notes.md
+          files: release-files/*

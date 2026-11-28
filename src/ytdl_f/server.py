@@ -10,6 +10,7 @@ import os
 import platform
 import socket
 import subprocess
+import sys
 import threading
 import urllib.parse
 import urllib.request
@@ -32,7 +33,16 @@ from ytdl_f.engine import (
     validate_media_url,
 )
 
-INDEX_HTML_PATH = Path(__file__).resolve().parent / "index.html"
+def _resolve_index_html() -> Path:
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        bundled = Path(meipass) / "ytdl_f" / "index.html"
+        if bundled.is_file():
+            return bundled
+    return Path(__file__).resolve().parent / "index.html"
+
+
+INDEX_HTML_PATH = _resolve_index_html()
 DOWNLOADED_FILES: dict[str, Path] = {}
 ALLOWED_SAVE_DIRS: set[Path] = {get_default_download_dir().resolve()}
 
