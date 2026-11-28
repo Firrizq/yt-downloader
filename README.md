@@ -1,6 +1,6 @@
 # TubeVault — Local YouTube Video & Audio Downloader
 
-A fast, private, self-hosted YouTube video & audio downloader designed to run exclusively on your local machine (`localhost`). The entire application lives in just **two files** — a single-file FastAPI backend (`server.py`) and a zero-dependency glassmorphism web UI (`index.html`).
+A fast, private, self-hosted YouTube video & audio downloader designed to run exclusively on your local machine (`localhost`). The entire application lives in just **two files** — a single-file FastAPI backend (`server.py`) and a zero-dependency monochrome developer-style web UI (`index.html`).
 
 ## Features
 

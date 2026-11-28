@@ -6,163 +6,114 @@
   <meta name="color-scheme" content="light dark">
   <script>
     try {
-      const savedScheme = localStorage.getItem("color-scheme");
+      const s = localStorage.getItem("color-scheme");
       document.querySelector('meta[name="color-scheme"]').content =
-        savedScheme === "light" || savedScheme === "dark" ? savedScheme : "light dark";
+        s === "light" || s === "dark" ? s : "light dark";
     } catch {}
   </script>
-  <title>TubeVault · Local YouTube Downloader</title>
+  <title>ytdl · local media engine</title>
   <style>
     /* =====================================================================
-       1. Design Tokens & Color-Scheme System (Modern Web Guidance Compliant)
+       1. Monochrome + Modern Dev TUI Design Tokens
        ===================================================================== */
     :root {
       color-scheme: light dark;
 
-      --in-oklab: ;
-      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
-        "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas,
-        "Liberation Mono", monospace;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI",
+        Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", "Cascadia Code",
+        Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 
-      /* Raw Light Palette */
-      --bg-page-light: #f2f4f8;
-      --bg-mesh-1-light: #dbeafe;
-      --bg-mesh-2-light: #e0e7ff;
-      --bg-mesh-3-light: #fce7f3;
-      --surface-glass-light: rgba(255, 255, 255, 0.72);
-      --surface-glass-strong-light: rgba(255, 255, 255, 0.88);
-      --surface-subtle-light: rgba(15, 23, 42, 0.045);
-      --surface-hover-light: rgba(15, 23, 42, 0.075);
-      --border-glass-light: rgba(255, 255, 255, 0.85);
-      --border-subtle-light: rgba(15, 23, 42, 0.1);
-      --border-strong-light: rgba(15, 23, 42, 0.18);
-      --text-primary-light: #0f172a;
-      --text-secondary-light: #475569;
-      --text-tertiary-light: #64748b;
+      /* Light Monochrome Palette */
+      --bg-light: #fafafa;
+      --surface-light: #ffffff;
+      --surface-2-light: #f4f4f5;
+      --surface-hover-light: #ececef;
+      --border-light: #e4e4e7;
+      --border-strong-light: #c4c4cc;
+      --border-focus-light: #09090b;
+      --fg-light: #09090b;
+      --fg-muted-light: #52525b;
+      --fg-subtle-light: #71717a;
+      --inv-bg-light: #09090b;
+      --inv-fg-light: #fafafa;
+      --inv-hover-light: #27272a;
 
-      --accent-light: #0071e3;
-      --accent-hover-light: #0062c4;
-      --accent-soft-light: rgba(0, 113, 227, 0.11);
-      --accent-ring-light: rgba(0, 113, 227, 0.35);
+      --ok-light: #15803d;
+      --ok-bg-light: #f0fdf4;
+      --ok-border-light: #bbf7d0;
+      --warn-light: #a16207;
+      --warn-bg-light: #fefce8;
+      --warn-border-light: #fde047;
+      --err-light: #b91c1c;
+      --err-bg-light: #fef2f2;
+      --err-border-light: #fecaca;
+      --scroll-track-light: #f4f4f5;
+      --scroll-thumb-light: #a1a1aa;
 
-      --success-light: #15803d;
-      --success-bg-light: rgba(22, 163, 74, 0.12);
-      --success-border-light: rgba(22, 163, 74, 0.28);
-      --warning-light: #b45309;
-      --warning-bg-light: rgba(245, 158, 11, 0.13);
-      --warning-border-light: rgba(217, 119, 6, 0.32);
-      --danger-light: #b91c1c;
-      --danger-bg-light: rgba(239, 68, 68, 0.11);
-      --danger-border-light: rgba(220, 38, 38, 0.28);
+      /* Dark Monochrome Palette (Matte Obsidian) */
+      --bg-dark: #09090b;
+      --surface-dark: #111113;
+      --surface-2-dark: #18181b;
+      --surface-hover-dark: #202024;
+      --border-dark: #26262b;
+      --border-strong-dark: #3f3f46;
+      --border-focus-dark: #fafafa;
+      --fg-dark: #fafafa;
+      --fg-muted-dark: #a1a1aa;
+      --fg-subtle-dark: #71717a;
+      --inv-bg-dark: #fafafa;
+      --inv-fg-dark: #09090b;
+      --inv-hover-dark: #e4e4e7;
 
-      --shimmer-base-light: rgba(15, 23, 42, 0.06);
-      --shimmer-highlight-light: rgba(255, 255, 255, 0.7);
-      --scrollbar-track-light: #eaeef4;
-      --scrollbar-thumb-light: #94a3b8;
+      --ok-dark: #4ade80;
+      --ok-bg-dark: rgba(34, 197, 94, 0.1);
+      --ok-border-dark: rgba(74, 222, 128, 0.28);
+      --warn-dark: #facc15;
+      --warn-bg-dark: rgba(234, 179, 8, 0.1);
+      --warn-border-dark: rgba(250, 204, 21, 0.3);
+      --err-dark: #f87171;
+      --err-bg-dark: rgba(239, 68, 68, 0.11);
+      --err-border-dark: rgba(248, 113, 113, 0.3);
+      --scroll-track-dark: #111113;
+      --scroll-thumb-dark: #3f3f46;
 
-      /* Raw Dark Palette */
-      --bg-page-dark: #090b10;
-      --bg-mesh-1-dark: #102042;
-      --bg-mesh-2-dark: #1d1536;
-      --bg-mesh-3-dark: #0e2430;
-      --surface-glass-dark: rgba(24, 28, 38, 0.72);
-      --surface-glass-strong-dark: rgba(30, 35, 48, 0.88);
-      --surface-subtle-dark: rgba(255, 255, 255, 0.06);
-      --surface-hover-dark: rgba(255, 255, 255, 0.105);
-      --border-glass-dark: rgba(255, 255, 255, 0.12);
-      --border-subtle-dark: rgba(255, 255, 255, 0.1);
-      --border-strong-dark: rgba(255, 255, 255, 0.2);
-      --text-primary-dark: #f8fafc;
-      --text-secondary-dark: #cbd5e1;
-      --text-tertiary-dark: #94a3b8;
-
-      --accent-dark: #3b9eff;
-      --accent-hover-dark: #5eb0ff;
-      --accent-soft-dark: rgba(59, 158, 255, 0.16);
-      --accent-ring-dark: rgba(59, 158, 255, 0.42);
-
-      --success-dark: #4ade80;
-      --success-bg-dark: rgba(34, 197, 94, 0.15);
-      --success-border-dark: rgba(74, 222, 128, 0.3);
-      --warning-dark: #fbbf24;
-      --warning-bg-dark: rgba(245, 158, 11, 0.15);
-      --warning-border-dark: rgba(251, 191, 36, 0.32);
-      --danger-dark: #f87171;
-      --danger-bg-dark: rgba(239, 68, 68, 0.15);
-      --danger-border-dark: rgba(248, 113, 113, 0.32);
-
-      --shimmer-base-dark: rgba(255, 255, 255, 0.06);
-      --shimmer-highlight-dark: rgba(255, 255, 255, 0.14);
-      --scrollbar-track-dark: #11151f;
-      --scrollbar-thumb-dark: #475569;
-
-      /* Fallback defaults (Light) */
-      --bg-page: var(--bg-page-light);
-      --bg-mesh-1: var(--bg-mesh-1-light);
-      --bg-mesh-2: var(--bg-mesh-2-light);
-      --bg-mesh-3: var(--bg-mesh-3-light);
-      --surface-glass: var(--surface-glass-light);
-      --surface-glass-strong: var(--surface-glass-strong-light);
-      --surface-subtle: var(--surface-subtle-light);
+      /* Resolved Fallback Tokens (Light) */
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-2: var(--surface-2-light);
       --surface-hover: var(--surface-hover-light);
-      --border-glass: var(--border-glass-light);
-      --border-subtle: var(--border-subtle-light);
+      --border: var(--border-light);
       --border-strong: var(--border-strong-light);
-      --text-primary: var(--text-primary-light);
-      --text-secondary: var(--text-secondary-light);
-      --text-tertiary: var(--text-tertiary-light);
-      --accent: var(--accent-light);
-      --accent-hover: var(--accent-hover-light);
-      --accent-soft: var(--accent-soft-light);
-      --accent-ring: var(--accent-ring-light);
-      --success: var(--success-light);
-      --success-bg: var(--success-bg-light);
-      --success-border: var(--success-border-light);
-      --warning: var(--warning-light);
-      --warning-bg: var(--warning-bg-light);
-      --warning-border: var(--warning-border-light);
-      --danger: var(--danger-light);
-      --danger-bg: var(--danger-bg-light);
-      --danger-border: var(--danger-border-light);
-      --shimmer-base: var(--shimmer-base-light);
-      --shimmer-highlight: var(--shimmer-highlight-light);
-      --scrollbar-track: var(--scrollbar-track-light);
-      --scrollbar-thumb: var(--scrollbar-thumb-light);
+      --border-focus: var(--border-focus-light);
+      --fg: var(--fg-light);
+      --fg-muted: var(--fg-muted-light);
+      --fg-subtle: var(--fg-subtle-light);
+      --inv-bg: var(--inv-bg-light);
+      --inv-fg: var(--inv-fg-light);
+      --inv-hover: var(--inv-hover-light);
+      --ok: var(--ok-light);
+      --ok-bg: var(--ok-bg-light);
+      --ok-border: var(--ok-border-light);
+      --warn: var(--warn-light);
+      --warn-bg: var(--warn-bg-light);
+      --warn-border: var(--warn-border-light);
+      --err: var(--err-light);
+      --err-bg: var(--err-bg-light);
+      --err-border: var(--err-border-light);
+      --scroll-track: var(--scroll-track-light);
+      --scroll-thumb: var(--scroll-thumb-light);
 
-      --shadow-card:
-        0 1px 2px rgba(15, 23, 42, 0.04),
-        0 10px 30px -10px rgba(15, 23, 42, 0.09),
-        0 24px 48px -24px rgba(15, 23, 42, 0.08);
-      --shadow-elevated:
-        0 2px 4px rgba(15, 23, 42, 0.06),
-        0 16px 40px -12px rgba(15, 23, 42, 0.16);
-      --shadow-cta:
-        0 1px 2px rgba(0, 113, 227, 0.25),
-        0 10px 24px -6px rgba(0, 113, 227, 0.42);
+      --r-md: 8px;
+      --r-sm: 5px;
+      --r-xs: 3px;
 
-      --radius-squircle-lg: 26px;
-      --radius-squircle-md: 18px;
-      --radius-squircle-sm: 13px;
-      --radius-pill: 999px;
-
-      accent-color: var(--accent);
-      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+      accent-color: var(--fg);
+      scrollbar-color: var(--scroll-thumb) var(--scroll-track);
     }
 
-    /* Reflect <meta name="color-scheme"> override back into CSS color-scheme */
     :root:has(> head > meta[name="color-scheme"][content="dark"]) {
       color-scheme: dark;
-      --shadow-card:
-        0 1px 2px rgba(0, 0, 0, 0.25),
-        0 14px 36px -12px rgba(0, 0, 0, 0.48),
-        0 28px 60px -24px rgba(0, 0, 0, 0.42);
-      --shadow-elevated:
-        0 4px 10px rgba(0, 0, 0, 0.35),
-        0 20px 48px -12px rgba(0, 0, 0, 0.6);
-      --shadow-cta:
-        0 1px 2px rgba(0, 0, 0, 0.3),
-        0 10px 26px -6px rgba(59, 158, 255, 0.38);
     }
 
     :root:has(> head > meta[name="color-scheme"][content="light"]) {
@@ -171,148 +122,107 @@
 
     @media (prefers-color-scheme: dark) {
       :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
-        --bg-page: var(--bg-page-dark);
-        --bg-mesh-1: var(--bg-mesh-1-dark);
-        --bg-mesh-2: var(--bg-mesh-2-dark);
-        --bg-mesh-3: var(--bg-mesh-3-dark);
-        --surface-glass: var(--surface-glass-dark);
-        --surface-glass-strong: var(--surface-glass-strong-dark);
-        --surface-subtle: var(--surface-subtle-dark);
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-2: var(--surface-2-dark);
         --surface-hover: var(--surface-hover-dark);
-        --border-glass: var(--border-glass-dark);
-        --border-subtle: var(--border-subtle-dark);
+        --border: var(--border-dark);
         --border-strong: var(--border-strong-dark);
-        --text-primary: var(--text-primary-dark);
-        --text-secondary: var(--text-secondary-dark);
-        --text-tertiary: var(--text-tertiary-dark);
-        --accent: var(--accent-dark);
-        --accent-hover: var(--accent-hover-dark);
-        --accent-soft: var(--accent-soft-dark);
-        --accent-ring: var(--accent-ring-dark);
-        --success: var(--success-dark);
-        --success-bg: var(--success-bg-dark);
-        --success-border: var(--success-border-dark);
-        --warning: var(--warning-dark);
-        --warning-bg: var(--warning-bg-dark);
-        --warning-border: var(--warning-border-dark);
-        --danger: var(--danger-dark);
-        --danger-bg: var(--danger-bg-dark);
-        --danger-border: var(--danger-border-dark);
-        --shimmer-base: var(--shimmer-base-dark);
-        --shimmer-highlight: var(--shimmer-highlight-dark);
-        --scrollbar-track: var(--scrollbar-track-dark);
-        --scrollbar-thumb: var(--scrollbar-thumb-dark);
-        --shadow-card:
-          0 1px 2px rgba(0, 0, 0, 0.25),
-          0 14px 36px -12px rgba(0, 0, 0, 0.48),
-          0 28px 60px -24px rgba(0, 0, 0, 0.42);
+        --border-focus: var(--border-focus-dark);
+        --fg: var(--fg-dark);
+        --fg-muted: var(--fg-muted-dark);
+        --fg-subtle: var(--fg-subtle-dark);
+        --inv-bg: var(--inv-bg-dark);
+        --inv-fg: var(--inv-fg-dark);
+        --inv-hover: var(--inv-hover-dark);
+        --ok: var(--ok-dark);
+        --ok-bg: var(--ok-bg-dark);
+        --ok-border: var(--ok-border-dark);
+        --warn: var(--warn-dark);
+        --warn-bg: var(--warn-bg-dark);
+        --warn-border: var(--warn-border-dark);
+        --err: var(--err-dark);
+        --err-bg: var(--err-bg-dark);
+        --err-border: var(--err-border-dark);
+        --scroll-track: var(--scroll-track-dark);
+        --scroll-thumb: var(--scroll-thumb-dark);
       }
     }
 
     @supports (color: light-dark(white, black)) {
       :root {
-        --bg-page: light-dark(var(--bg-page-light), var(--bg-page-dark));
-        --bg-mesh-1: light-dark(var(--bg-mesh-1-light), var(--bg-mesh-1-dark));
-        --bg-mesh-2: light-dark(var(--bg-mesh-2-light), var(--bg-mesh-2-dark));
-        --bg-mesh-3: light-dark(var(--bg-mesh-3-light), var(--bg-mesh-3-dark));
-        --surface-glass: light-dark(var(--surface-glass-light), var(--surface-glass-dark));
-        --surface-glass-strong: light-dark(var(--surface-glass-strong-light), var(--surface-glass-strong-dark));
-        --surface-subtle: light-dark(var(--surface-subtle-light), var(--surface-subtle-dark));
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-2: light-dark(var(--surface-2-light), var(--surface-2-dark));
         --surface-hover: light-dark(var(--surface-hover-light), var(--surface-hover-dark));
-        --border-glass: light-dark(var(--border-glass-light), var(--border-glass-dark));
-        --border-subtle: light-dark(var(--border-subtle-light), var(--border-subtle-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
         --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
-        --text-primary: light-dark(var(--text-primary-light), var(--text-primary-dark));
-        --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
-        --text-tertiary: light-dark(var(--text-tertiary-light), var(--text-tertiary-dark));
-        --accent: light-dark(var(--accent-light), var(--accent-dark));
-        --accent-hover: light-dark(var(--accent-hover-light), var(--accent-hover-dark));
-        --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
-        --accent-ring: light-dark(var(--accent-ring-light), var(--accent-ring-dark));
-        --success: light-dark(var(--success-light), var(--success-dark));
-        --success-bg: light-dark(var(--success-bg-light), var(--success-bg-dark));
-        --success-border: light-dark(var(--success-border-light), var(--success-border-dark));
-        --warning: light-dark(var(--warning-light), var(--warning-dark));
-        --warning-bg: light-dark(var(--warning-bg-light), var(--warning-bg-dark));
-        --warning-border: light-dark(var(--warning-border-light), var(--warning-border-dark));
-        --danger: light-dark(var(--danger-light), var(--danger-dark));
-        --danger-bg: light-dark(var(--danger-bg-light), var(--danger-bg-dark));
-        --danger-border: light-dark(var(--danger-border-light), var(--danger-border-dark));
-        --shimmer-base: light-dark(var(--shimmer-base-light), var(--shimmer-base-dark));
-        --shimmer-highlight: light-dark(var(--shimmer-highlight-light), var(--shimmer-highlight-dark));
-        --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
-        --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
-      }
-    }
-
-    @supports (background: linear-gradient(in oklab, white, black)) {
-      :root {
-        --in-oklab: in oklab;
+        --border-focus: light-dark(var(--border-focus-light), var(--border-focus-dark));
+        --fg: light-dark(var(--fg-light), var(--fg-dark));
+        --fg-muted: light-dark(var(--fg-muted-light), var(--fg-muted-dark));
+        --fg-subtle: light-dark(var(--fg-subtle-light), var(--fg-subtle-dark));
+        --inv-bg: light-dark(var(--inv-bg-light), var(--inv-bg-dark));
+        --inv-fg: light-dark(var(--inv-fg-light), var(--inv-fg-dark));
+        --inv-hover: light-dark(var(--inv-hover-light), var(--inv-hover-dark));
+        --ok: light-dark(var(--ok-light), var(--ok-dark));
+        --ok-bg: light-dark(var(--ok-bg-light), var(--ok-bg-dark));
+        --ok-border: light-dark(var(--ok-border-light), var(--ok-border-dark));
+        --warn: light-dark(var(--warn-light), var(--warn-dark));
+        --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+        --warn-border: light-dark(var(--warn-border-light), var(--warn-border-dark));
+        --err: light-dark(var(--err-light), var(--err-dark));
+        --err-bg: light-dark(var(--err-bg-light), var(--err-bg-dark));
+        --err-border: light-dark(var(--err-border-light), var(--err-border-dark));
+        --scroll-track: light-dark(var(--scroll-track-light), var(--scroll-track-dark));
+        --scroll-thumb: light-dark(var(--scroll-thumb-light), var(--scroll-thumb-dark));
       }
     }
 
     @supports not (scrollbar-color: auto) {
-      ::-webkit-scrollbar {
-        width: 10px;
-        height: 10px;
-      }
-      ::-webkit-scrollbar-track {
-        background: var(--scrollbar-track);
-      }
-      ::-webkit-scrollbar-thumb {
-        background: var(--scrollbar-thumb);
-        border-radius: 999px;
-      }
+      ::-webkit-scrollbar { width: 8px; height: 8px; }
+      ::-webkit-scrollbar-track { background: var(--scroll-track); }
+      ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); }
     }
 
     /* =====================================================================
-       2. Base Reset & Ambient Glass Backdrop
+       2. Base Reset & Structural Layout
        ===================================================================== */
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
+    *, *::before, *::after { box-sizing: border-box; }
 
     html {
       font-family: var(--font-sans);
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
-      text-rendering: optimizeLegibility;
     }
 
     body {
       margin: 0;
       min-height: 100dvh;
-      color: var(--text-primary);
-      background-color: var(--bg-page);
-      background-image:
-        radial-gradient(ellipse 68% 50% at 12% 0%, var(--bg-mesh-1) 0%, transparent 65%),
-        radial-gradient(ellipse 58% 48% at 92% 8%, var(--bg-mesh-2) 0%, transparent 65%),
-        radial-gradient(ellipse 60% 50% at 50% 100%, var(--bg-mesh-3) 0%, transparent 65%);
-      background-attachment: fixed;
-      line-height: 1.5;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.45;
+      display: flex;
+      flex-direction: column;
     }
 
-    :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 3px;
+    :where(a, button, input, [tabindex]):focus-visible {
+      outline: 2px solid var(--border-focus);
+      outline-offset: 2px;
     }
 
-    button {
-      font: inherit;
-      color: inherit;
-      cursor: pointer;
-    }
-
-    input {
+    button, input {
       font: inherit;
       color: inherit;
     }
+
+    button { cursor: pointer; }
+
+    [hidden] { display: none !important; }
 
     .sr-only {
       position: absolute;
       width: 1px;
       height: 1px;
-      padding: 0;
       margin: -1px;
       overflow: hidden;
       clip: rect(0, 0, 0, 0);
@@ -320,1371 +230,1064 @@
       border: 0;
     }
 
-    [hidden] {
-      display: none !important;
+    kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: var(--r-xs);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      line-height: 1;
+      color: var(--fg-muted);
     }
 
     /* =====================================================================
-       3. Layout Shell & Glass Surfaces
+       3. Top Window Chrome Bar (Full-Width Hairline)
        ===================================================================== */
-    .app-shell {
-      width: min(920px, 100%);
+    .topbar {
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .topbar-inner {
+      width: min(820px, 100%);
       margin: 0 auto;
-      padding: 20px 18px 64px;
+      padding: 10px 20px;
       display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
-
-    .glass-card {
-      background: var(--surface-glass);
-      backdrop-filter: blur(26px) saturate(185%);
-      -webkit-backdrop-filter: blur(26px) saturate(185%);
-      border: 1px solid var(--border-subtle);
-      box-shadow: inset 0 1px 0 var(--border-glass), var(--shadow-card);
-      border-radius: var(--radius-squircle-lg);
-    }
-
-    /* =====================================================================
-       4. Top Bar: Brand, Status Pill, Save Folder, Theme Toggle
-       ===================================================================== */
-    .top-bar {
-      display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 12px 16px;
-      border-radius: 22px;
     }
 
     .brand {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      min-width: 0;
-    }
-
-    .brand-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 11px;
-      display: grid;
-      place-items: center;
-      background: linear-gradient(145deg var(--in-oklab), #ff3b30, #ff6b4a 52%, #0071e3);
-      color: #ffffff;
-      box-shadow: 0 6px 16px -4px rgba(255, 59, 48, 0.4);
-      flex-shrink: 0;
-    }
-
-    .brand-text {
-      display: flex;
-      flex-direction: column;
-      line-height: 1.15;
-    }
-
-    .brand-title {
-      font-size: 1rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-    }
-
-    .brand-badge {
-      font-size: 0.68rem;
-      font-weight: 600;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-      padding: 2px 7px;
-      border-radius: var(--radius-pill);
-      background: var(--surface-subtle);
-      color: var(--text-secondary);
-      border: 1px solid var(--border-subtle);
-    }
-
-    .brand-sub {
-      font-size: 0.77rem;
-      color: var(--text-tertiary);
-    }
-
-    .top-controls {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    /* Live Engine Status Pill */
-    .status-pill {
       display: inline-flex;
       align-items: center;
+      gap: 9px;
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-mark {
+      display: inline-grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: var(--r-xs);
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      font-size: 0.75rem;
+      line-height: 1;
+    }
+
+    .brand-host {
+      font-weight: 500;
+      font-size: 0.74rem;
+      color: var(--fg-subtle);
+      padding-left: 8px;
+      border-left: 1px solid var(--border);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
       gap: 8px;
-      padding: 7px 13px;
-      border-radius: var(--radius-pill);
-      border: 1px solid var(--border-subtle);
-      background: var(--surface-glass-strong);
-      font-size: 0.8rem;
-      font-weight: 600;
-      letter-spacing: -0.005em;
-      transition: background-color 150ms ease-out, border-color 150ms ease-out, scale 150ms ease-out;
     }
 
-    .status-pill:hover {
-      background: var(--surface-hover);
+    /* Status Indicator Button */
+    .status-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: var(--fg-muted);
+      transition: border-color 120ms ease-out, background-color 120ms ease-out, scale 120ms ease-out;
     }
 
-    .status-pill:active {
-      scale: 0.97;
+    .status-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-2);
     }
+
+    .status-btn:active { scale: 0.97; }
 
     .status-dot {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
-      background: var(--text-tertiary);
+      background: var(--fg-subtle);
       flex-shrink: 0;
     }
 
-    .status-pill[data-state="ready"] {
-      color: var(--success);
-      background: var(--success-bg);
-      border-color: var(--success-border);
+    .status-btn[data-state="ready"] {
+      color: var(--ok);
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
     }
+    .status-btn[data-state="ready"] .status-dot { background: var(--ok); }
 
-    .status-pill[data-state="ready"] .status-dot {
-      background: var(--success);
-      box-shadow: 0 0 0 4px var(--success-bg);
+    .status-btn[data-state="degraded"] {
+      color: var(--warn);
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
     }
+    .status-btn[data-state="degraded"] .status-dot { background: var(--warn); }
 
-    .status-pill[data-state="degraded"] {
-      color: var(--warning);
-      background: var(--warning-bg);
-      border-color: var(--warning-border);
+    .status-btn[data-state="error"],
+    .status-btn[data-state="offline"] {
+      color: var(--err);
+      border-color: var(--err-border);
+      background: var(--err-bg);
     }
+    .status-btn[data-state="error"] .status-dot,
+    .status-btn[data-state="offline"] .status-dot { background: var(--err); }
 
-    .status-pill[data-state="degraded"] .status-dot {
-      background: var(--warning);
-      box-shadow: 0 0 0 4px var(--warning-bg);
-    }
-
-    .status-pill[data-state="error"],
-    .status-pill[data-state="offline"] {
-      color: var(--danger);
-      background: var(--danger-bg);
-      border-color: var(--danger-border);
-    }
-
-    .status-pill[data-state="error"] .status-dot,
-    .status-pill[data-state="offline"] .status-dot {
-      background: var(--danger);
-      box-shadow: 0 0 0 4px var(--danger-bg);
-    }
-
-    /* Icon Button & Theme Toggle */
+    /* Theme Toggle (Pure CSS Icon Branching) */
     .icon-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 12px;
-      border: 1px solid var(--border-subtle);
-      background: var(--surface-glass-strong);
+      width: 30px;
+      height: 30px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg-muted);
       display: inline-grid;
       place-items: center;
-      color: var(--text-primary);
-      transition: background-color 150ms ease-out, border-color 150ms ease-out, scale 150ms ease-out;
+      transition: color 120ms ease-out, border-color 120ms ease-out, background-color 120ms ease-out, scale 120ms ease-out;
     }
 
     .icon-btn:hover {
-      background: var(--surface-hover);
+      color: var(--fg);
       border-color: var(--border-strong);
+      background: var(--surface-2);
     }
 
-    .icon-btn:active {
-      scale: 0.94;
-    }
+    .icon-btn:active { scale: 0.95; }
 
-    /* Pure-CSS icon branching for dark-mode-toggle (zero flash, OS-aware) */
-    .theme-toggle .theme-opt-light {
-      display: none;
-    }
-    .theme-toggle .theme-opt-dark {
-      display: inline-flex;
-      align-items: center;
-    }
+    .theme-toggle .theme-opt-light { display: none; }
+    .theme-toggle .theme-opt-dark { display: inline-flex; align-items: center; }
 
     @media (prefers-color-scheme: dark) {
-      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle .theme-opt-dark {
-        display: none;
-      }
-      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle .theme-opt-light {
-        display: inline-flex;
-        align-items: center;
-      }
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle .theme-opt-dark { display: none; }
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle .theme-opt-light { display: inline-flex; align-items: center; }
+    }
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .theme-opt-dark { display: none; }
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .theme-opt-light { display: inline-flex; align-items: center; }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) .theme-toggle .theme-opt-dark { display: inline-flex; align-items: center; }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) .theme-toggle .theme-opt-light { display: none; }
+
+    /* =====================================================================
+       4. Main Workspace Container & Shared Frame Component
+       ===================================================================== */
+    .workspace {
+      width: min(820px, 100%);
+      margin: 0 auto;
+      padding: 24px 20px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
     }
 
-    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .theme-opt-dark {
-      display: none;
-    }
-    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .theme-opt-light {
-      display: inline-flex;
-      align-items: center;
-    }
-    :root:has(> head > meta[name="color-scheme"][content="light"]) .theme-toggle .theme-opt-dark {
-      display: inline-flex;
-      align-items: center;
-    }
-    :root:has(> head > meta[name="color-scheme"][content="light"]) .theme-toggle .theme-opt-light {
-      display: none;
+    .pane {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      overflow: hidden;
     }
 
-    /* Save Directory Strip */
-    .save-dir-bar {
+    .pane-head {
       display: flex;
       align-items: center;
-      gap: 10px;
+      justify-content: space-between;
+      gap: 12px;
       padding: 9px 14px;
-      border-radius: var(--radius-squircle-md);
-    }
-
-    .save-dir-label {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .save-dir-input {
-      flex: 1;
-      min-width: 160px;
-      border: 1px solid transparent;
-      background: var(--surface-subtle);
-      border-radius: 10px;
-      padding: 6px 11px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
       font-family: var(--font-mono);
-      font-size: 0.78rem;
-      color: var(--text-primary);
-      transition: border-color 150ms ease-out, background-color 150ms ease-out;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--fg-muted);
     }
 
-    .save-dir-input:hover {
-      background: var(--surface-hover);
-    }
-
-    .save-dir-input:focus {
-      outline: none;
-      border-color: var(--accent);
-      background: var(--surface-glass-strong);
-      box-shadow: 0 0 0 3px var(--accent-soft);
-    }
-
-    .ghost-btn {
+    /* Buttons */
+    .btn {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
-      padding: 6px 11px;
-      border-radius: 10px;
-      border: 1px solid var(--border-subtle);
-      background: var(--surface-glass-strong);
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--text-secondary);
+      height: 32px;
+      padding: 0 11px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-size: 0.8rem;
+      font-weight: 500;
       white-space: nowrap;
-      transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out, scale 150ms ease-out;
+      transition: background-color 120ms ease-out, border-color 120ms ease-out, scale 120ms ease-out;
     }
 
-    .ghost-btn:hover {
+    .btn:hover:not(:disabled) {
       background: var(--surface-hover);
-      color: var(--text-primary);
       border-color: var(--border-strong);
     }
 
-    .ghost-btn:active {
-      scale: 0.96;
+    .btn:active:not(:disabled) { scale: 0.97; }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      border-color: var(--inv-bg);
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--inv-hover);
+      border-color: var(--inv-hover);
+    }
+
+    .btn-primary kbd {
+      background: transparent;
+      border-color: currentColor;
+      color: inherit;
+      opacity: 0.72;
+    }
+
+    .btn-danger {
+      border-color: var(--err-border);
+      background: var(--err-bg);
+      color: var(--err);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      border-color: var(--err);
+      background: var(--err-bg);
+    }
+
+    .btn-sm {
+      height: 26px;
+      padding: 0 9px;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
     }
 
     /* =====================================================================
-       5. Dependency Warning Banner
+       5. Dependency Diagnostic Box
        ===================================================================== */
-    .dep-banner {
-      padding: 16px 18px;
-      border-radius: var(--radius-squircle-md);
-      border: 1px solid var(--warning-border);
-      background: var(--warning-bg);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+    .dep-box {
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      border-radius: var(--r-md);
+      padding: 13px 14px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
     }
 
-    .dep-banner[data-severity="error"] {
-      border-color: var(--danger-border);
-      background: var(--danger-bg);
+    .dep-box[data-severity="error"] {
+      border-color: var(--err-border);
+      background: var(--err-bg);
     }
 
-    .dep-banner-head {
+    .dep-top {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
       gap: 12px;
     }
 
-    .dep-banner-title-wrap {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-    }
-
-    .dep-banner-icon {
-      color: var(--warning);
-      flex-shrink: 0;
-      margin-top: 2px;
-    }
-
-    .dep-banner[data-severity="error"] .dep-banner-icon {
-      color: var(--danger);
-    }
-
-    .dep-banner-title {
+    .dep-title {
       margin: 0;
-      font-size: 0.92rem;
-      font-weight: 700;
-    }
-
-    .dep-banner-desc {
-      margin: 3px 0 0;
-      font-size: 0.82rem;
-      color: var(--text-secondary);
-    }
-
-    .dep-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .dep-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: var(--radius-pill);
-      font-size: 0.76rem;
-      font-weight: 600;
-      background: var(--surface-glass-strong);
-      border: 1px solid var(--border-subtle);
-    }
-
-    .dep-chip.ok {
-      color: var(--success);
-      border-color: var(--success-border);
-    }
-
-    .dep-chip.missing {
-      color: var(--danger);
-      border-color: var(--danger-border);
-    }
-
-    .dep-cmd-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      padding: 9px 12px;
-      border-radius: 12px;
-      background: var(--surface-glass-strong);
-      border: 1px solid var(--border-subtle);
-    }
-
-    .dep-cmd-code {
-      flex: 1;
-      min-width: 200px;
       font-family: var(--font-mono);
-      font-size: 0.78rem;
-      color: var(--text-primary);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--warn);
+    }
+
+    .dep-box[data-severity="error"] .dep-title { color: var(--err); }
+
+    .dep-desc {
+      margin: 3px 0 0;
+      font-size: 0.8rem;
+      color: var(--fg-muted);
+    }
+
+    .dep-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+    }
+
+    .dep-tag {
+      padding: 3px 8px;
+      border-radius: var(--r-xs);
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .dep-tag.ok { color: var(--ok); border-color: var(--ok-border); }
+    .dep-tag.missing { color: var(--err); border-color: var(--err-border); }
+
+    .dep-cmd {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .dep-cmd code {
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
       overflow-x: auto;
       white-space: nowrap;
       user-select: all;
     }
 
     /* =====================================================================
-       6. Hero URL Input Section
+       6. Command Bar (URL Input + Output Directory Strip)
        ===================================================================== */
-    .hero-card {
-      padding: 26px 24px 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .hero-copy {
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .hero-copy h1 {
-      margin: 0;
-      font-size: clamp(1.45rem, 3.2vw, 1.9rem);
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.18;
-    }
-
-    .hero-copy p {
-      margin: 0;
-      font-size: 0.9rem;
-      color: var(--text-secondary);
-    }
-
-    .url-form {
+    .cmd-form {
       display: flex;
       align-items: center;
       gap: 8px;
-      padding: 7px;
-      border-radius: 20px;
-      background: var(--surface-glass-strong);
-      border: 1px solid var(--border-subtle);
-      box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
-      transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      transition: background-color 120ms ease-out;
     }
 
-    .url-form:focus-within {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 4px var(--accent-soft);
+    .cmd-form:focus-within {
+      background: var(--surface);
+      box-shadow: inset 0 0 0 1px var(--border-focus);
     }
 
-    .url-input-wrap {
+    .cmd-prompt {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--fg-subtle);
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    .cmd-input {
       flex: 1;
       min-width: 0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding-left: 10px;
-    }
-
-    .url-leading-icon {
-      color: var(--text-tertiary);
-      flex-shrink: 0;
-    }
-
-    .url-input {
-      width: 100%;
       border: none;
       background: transparent;
-      padding: 10px 4px;
-      font-size: 0.96rem;
-      color: var(--text-primary);
-      min-width: 0;
+      padding: 6px 2px;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      color: var(--fg);
     }
 
-    .url-input::placeholder {
-      color: var(--text-tertiary);
-    }
+    .cmd-input::placeholder { color: var(--fg-subtle); }
+    .cmd-input:focus { outline: none; }
 
-    .url-input:focus {
-      outline: none;
-    }
-
-    .url-actions {
+    .cmd-actions {
       display: flex;
       align-items: center;
       gap: 6px;
       flex-shrink: 0;
     }
 
-    .soft-btn {
-      display: inline-flex;
+    .path-strip {
+      display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 9px 13px;
-      border-radius: 13px;
-      border: 1px solid var(--border-subtle);
-      background: var(--surface-subtle);
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      transition: background-color 150ms ease-out, border-color 150ms ease-out, scale 150ms ease-out;
-    }
-
-    .soft-btn:hover {
-      background: var(--surface-hover);
-      border-color: var(--border-strong);
-    }
-
-    .soft-btn:active {
-      scale: 0.96;
-    }
-
-    .primary-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
       gap: 8px;
-      padding: 10px 18px;
-      border-radius: 14px;
-      border: none;
-      background: linear-gradient(180deg var(--in-oklab), var(--accent), var(--accent-hover));
-      color: #ffffff;
-      font-size: 0.88rem;
+      padding: 7px 12px;
+      background: var(--surface-2);
+    }
+
+    .path-label {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
       font-weight: 600;
-      letter-spacing: -0.01em;
-      box-shadow: var(--shadow-cta);
-      transition: filter 150ms ease-out, box-shadow 150ms ease-out, scale 150ms ease-out, opacity 150ms ease-out;
+      color: var(--fg-subtle);
+      white-space: nowrap;
+      user-select: none;
     }
 
-    .primary-btn:hover:not(:disabled) {
-      filter: brightness(1.06);
+    .path-input {
+      flex: 1;
+      min-width: 120px;
+      border: 1px solid transparent;
+      border-radius: var(--r-xs);
+      background: transparent;
+      padding: 3px 6px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--fg-muted);
     }
 
-    .primary-btn:active:not(:disabled) {
-      scale: 0.97;
+    .path-input:hover {
+      background: var(--surface);
+      border-color: var(--border);
     }
 
-    .primary-btn:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-      box-shadow: none;
+    .path-input:focus {
+      outline: none;
+      background: var(--surface);
+      border-color: var(--border-focus);
+      color: var(--fg);
     }
 
-    .danger-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 9px 14px;
-      border-radius: 12px;
-      border: 1px solid var(--danger-border);
-      background: var(--danger-bg);
-      color: var(--danger);
-      font-size: 0.82rem;
-      font-weight: 600;
-      transition: background-color 150ms ease-out, scale 150ms ease-out;
-    }
-
-    .danger-btn:hover {
-      background: color-mix(in oklab, var(--danger) 20%, transparent);
-    }
-
-    .danger-btn:active {
-      scale: 0.96;
-    }
-
-    /* Inline Error Alert */
-    .error-alert {
+    /* Inline Error Bar */
+    .error-bar {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
       gap: 12px;
-      padding: 14px 16px;
-      border-radius: var(--radius-squircle-md);
-      background: var(--danger-bg);
-      border: 1px solid var(--danger-border);
-      color: var(--text-primary);
+      padding: 11px 14px;
+      border: 1px solid var(--err-border);
+      background: var(--err-bg);
+      border-radius: var(--r-md);
+      font-size: 0.82rem;
     }
 
-    .error-alert-left {
+    .error-bar-body {
       display: flex;
-      align-items: flex-start;
-      gap: 10px;
+      flex-direction: column;
+      gap: 2px;
       min-width: 0;
     }
 
-    .error-alert-icon {
-      color: var(--danger);
-      flex-shrink: 0;
-      margin-top: 2px;
-    }
-
-    .error-alert-title {
-      margin: 0;
-      font-size: 0.88rem;
+    .error-bar-title {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
       font-weight: 700;
-      color: var(--danger);
+      color: var(--err);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
     }
 
-    .error-alert-msg {
-      margin: 2px 0 0;
-      font-size: 0.84rem;
-      color: var(--text-primary);
+    .error-bar-msg {
+      color: var(--fg);
       word-break: break-word;
     }
 
-    .error-alert-actions {
+    .error-bar-actions {
       display: flex;
-      align-items: center;
       gap: 6px;
       flex-shrink: 0;
     }
 
     /* =====================================================================
-       7. Skeleton Shimmer State
+       7. Minimal Monochrome Skeleton State
        ===================================================================== */
-    .skeleton-card {
-      padding: 22px;
+    .skeleton-body {
+      padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 14px;
     }
 
-    .skel-header {
+    .skel-top {
       display: grid;
-      grid-template-columns: 240px 1fr;
-      gap: 20px;
-      align-items: center;
+      grid-template-columns: 196px 1fr;
+      gap: 16px;
     }
 
-    .skel-box {
-      border-radius: 14px;
-      background: linear-gradient(
-        100deg,
-        var(--shimmer-base) 25%,
-        var(--shimmer-highlight) 50%,
-        var(--shimmer-base) 75%
-      );
-      background-size: 220% 100%;
-      animation: shimmer 1.4s ease-in-out infinite;
+    .skel-block {
+      border-radius: var(--r-sm);
+      background: var(--surface-2);
+      animation: pulse 1.2s ease-in-out infinite;
     }
 
-    .skel-thumb {
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      border-radius: 16px;
-    }
-
-    .skel-lines {
+    .skel-rows {
       display: flex;
       flex-direction: column;
-      gap: 11px;
+      gap: 6px;
     }
 
-    .skel-line {
-      height: 16px;
-      border-radius: 8px;
-    }
-
-    .skel-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }
-
-    .skel-pill {
-      height: 76px;
-      border-radius: 16px;
-    }
-
-    @keyframes shimmer {
-      0% { background-position: 100% 0; }
-      100% { background-position: -100% 0; }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 1; }
     }
 
     /* =====================================================================
-       8. Preview & Format Selector Card
+       8. Stream Inspector & Format Selection Table
        ===================================================================== */
-    .preview-card {
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-      animation: card-enter 260ms ease-out both;
-    }
-
-    @keyframes card-enter {
-      from {
-        opacity: 0;
-        transform: translateY(8px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .video-meta {
+    .video-header {
       display: grid;
-      grid-template-columns: minmax(210px, 270px) 1fr;
-      gap: 20px;
+      grid-template-columns: 196px 1fr;
+      gap: 16px;
+      padding: 14px;
+      border-bottom: 1px solid var(--border);
       align-items: center;
     }
 
-    .thumb-wrap {
+    .thumb-frame {
       position: relative;
       width: 100%;
       aspect-ratio: 16 / 9;
-      border-radius: 16px;
+      border-radius: var(--r-sm);
       overflow: hidden;
-      background: var(--surface-subtle);
-      border: 1px solid var(--border-subtle);
-      box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
     }
 
-    .thumb-wrap img {
+    .thumb-frame img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
     }
 
-    .duration-pill {
+    .duration-tag {
       position: absolute;
-      right: 8px;
-      bottom: 8px;
-      padding: 3px 8px;
-      border-radius: 8px;
-      background: rgba(10, 12, 18, 0.78);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      color: #ffffff;
+      right: 5px;
+      bottom: 5px;
+      padding: 2px 6px;
+      border-radius: var(--r-xs);
+      background: rgba(9, 9, 11, 0.88);
+      color: #fafafa;
       font-family: var(--font-mono);
-      font-size: 0.75rem;
+      font-size: 0.7rem;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
-      letter-spacing: 0.02em;
     }
 
-    .meta-details {
+    .video-meta {
+      min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      min-width: 0;
+      gap: 8px;
     }
 
     .video-title {
       margin: 0;
-      font-size: 1.14rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      line-height: 1.3;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.32;
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
       overflow: hidden;
     }
 
-    .meta-badges {
+    .meta-line {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--fg-muted);
     }
 
-    .uploader-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 11px;
-      border-radius: var(--radius-pill);
-      background: var(--surface-subtle);
-      border: 1px solid var(--border-subtle);
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      max-width: 100%;
-    }
+    .meta-sep { color: var(--fg-subtle); }
 
-    .uploader-badge span {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .meta-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 4px 10px;
-      border-radius: var(--radius-pill);
-      background: var(--surface-subtle);
-      font-size: 0.77rem;
-      font-weight: 500;
-      color: var(--text-secondary);
-    }
-
-    /* Apple-style Segmented Toggle */
-    .format-toolbar {
+    /* Mode Tabs Strip */
+    .mode-bar {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding-top: 4px;
-      border-top: 1px solid var(--border-subtle);
-    }
-
-    .segmented-control {
-      position: relative;
-      display: inline-grid;
-      grid-template-columns: 1fr 1fr;
-      padding: 4px;
-      border-radius: 14px;
-      background: var(--surface-subtle);
-      border: 1px solid var(--border-subtle);
-      min-width: 280px;
-    }
-
-    .seg-btn {
-      position: relative;
-      z-index: 1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      padding: 8px 16px;
-      border: none;
-      border-radius: 10px;
-      background: transparent;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      transition: color 180ms ease-out, background-color 180ms ease-out, box-shadow 180ms ease-out;
-    }
-
-    .seg-btn[aria-selected="true"] {
-      color: var(--text-primary);
-      background: var(--surface-glass-strong);
-      box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.16), 0 0 0 1px var(--border-subtle);
-    }
-
-    .seg-btn:hover:not([aria-selected="true"]) {
-      color: var(--text-primary);
-    }
-
-    .format-hint {
-      font-size: 0.78rem;
-      color: var(--text-tertiary);
-    }
-
-    /* Quality Selector Cards */
-    .quality-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+      flex-wrap: wrap;
       gap: 10px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
     }
 
-    .quality-card {
-      position: relative;
-      text-align: left;
-      padding: 14px 15px;
-      border-radius: 16px;
-      border: 1.5px solid var(--border-subtle);
-      background: var(--surface-glass-strong);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      transition:
-        border-color 150ms ease-out,
-        background-color 150ms ease-out,
-        box-shadow 150ms ease-out,
-        scale 150ms ease-out;
+    .tab-group {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      background: var(--bg);
+      padding: 2px;
+      gap: 2px;
     }
 
-    .quality-card:hover {
-      border-color: var(--border-strong);
-      box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.16);
-    }
-
-    .quality-card:active {
-      scale: 0.98;
-    }
-
-    .quality-card[aria-checked="true"] {
-      border-color: var(--accent);
-      background: color-mix(in oklab, var(--accent) 8%, var(--surface-glass-strong));
-      box-shadow: 0 0 0 3px var(--accent-soft);
-    }
-
-    .quality-card-top {
-      display: flex;
+    .tab-btn {
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .quality-label {
-      font-size: 0.94rem;
-      font-weight: 700;
-      letter-spacing: -0.015em;
-    }
-
-    .quality-badge {
-      padding: 2px 8px;
-      border-radius: var(--radius-pill);
-      font-size: 0.69rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-      background: var(--surface-subtle);
-      color: var(--text-secondary);
-      border: 1px solid var(--border-subtle);
-    }
-
-    .quality-card[aria-checked="true"] .quality-badge {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: transparent;
-    }
-
-    .quality-card-mid {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
       gap: 6px;
-      font-size: 0.76rem;
-      color: var(--text-secondary);
+      height: 26px;
+      padding: 0 10px;
+      border: none;
+      border-radius: var(--r-xs);
+      background: transparent;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--fg-muted);
+      transition: background-color 120ms ease-out, color 120ms ease-out;
     }
 
-    .codec-tag {
-      padding: 2px 7px;
-      border-radius: 6px;
-      background: var(--surface-subtle);
+    .tab-btn:hover:not([aria-selected="true"]) { color: var(--fg); }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    .tab-btn[aria-selected="true"] kbd {
+      background: transparent;
+      border-color: currentColor;
+      color: inherit;
+      opacity: 0.7;
+    }
+
+    .mode-note {
       font-family: var(--font-mono);
       font-size: 0.72rem;
+      color: var(--fg-subtle);
+    }
+
+    /* Interactive Quality Selector Table (TUI Rows) */
+    .quality-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .q-row {
+      display: grid;
+      grid-template-columns: 24px 18px minmax(135px, 1.1fr) minmax(140px, 1.3fr) auto;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 14px;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      background: transparent;
+      text-align: left;
+      transition: background-color 100ms ease-out;
+    }
+
+    .q-row:last-child { border-bottom: none; }
+    .q-row:hover { background: var(--surface-2); }
+
+    .q-row[aria-checked="true"] {
+      background: var(--surface-2);
+      box-shadow: inset 3px 0 0 var(--fg);
+    }
+
+    .q-key {
+      justify-self: start;
+    }
+
+    .q-radio {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--fg-subtle);
+      text-align: center;
+    }
+
+    .q-row[aria-checked="true"] .q-radio { color: var(--fg); }
+
+    .q-label {
+      font-size: 0.86rem;
       font-weight: 600;
-      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
     }
 
-    .fps-tag {
-      padding: 2px 6px;
-      border-radius: 6px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-size: 0.7rem;
-      font-weight: 700;
+    .q-badge {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: var(--r-xs);
+      border: 1px solid var(--border);
+      color: var(--fg-muted);
+      text-transform: uppercase;
     }
 
-    .quality-card-bottom {
+    .q-row[aria-checked="true"] .q-badge {
+      border-color: var(--fg);
+      color: var(--fg);
+    }
+
+    .q-codec {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--fg-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .q-fps {
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: var(--r-xs);
+      background: var(--surface-hover);
+      color: var(--fg);
+    }
+
+    .q-warn {
+      font-size: 0.68rem;
+      color: var(--warn);
+    }
+
+    .q-size {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--fg-muted);
+      text-align: right;
+    }
+
+    .q-row[aria-checked="true"] .q-size { color: var(--fg); }
+
+    /* Inspector Footer CTA */
+    .inspector-foot {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--text-tertiary);
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 11px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .cta-spec {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--fg-muted);
       font-variant-numeric: tabular-nums;
     }
 
-    .quality-warn {
-      font-size: 0.71rem;
-      color: var(--warning);
-      font-weight: 600;
-    }
+    .cta-spec strong { color: var(--fg); }
 
-    /* Download CTA Footer */
-    .download-cta-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
-      padding-top: 4px;
-    }
-
-    .cta-summary {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      font-size: 0.82rem;
-      color: var(--text-secondary);
-    }
-
-    .cta-summary strong {
-      color: var(--text-primary);
-      font-weight: 600;
-    }
-
-    .download-now-btn {
-      padding: 13px 26px;
-      border-radius: 15px;
-      font-size: 0.94rem;
-      min-width: 220px;
+    .btn-download {
+      height: 36px;
+      padding: 0 16px;
+      font-size: 0.84rem;
     }
 
     /* =====================================================================
-       9. Live Download Progress Card
+       9. Live TUI Progress Monitor
        ===================================================================== */
-    .progress-card {
-      padding: 20px 22px;
+    .progress-body {
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      animation: card-enter 240ms ease-out both;
+      gap: 11px;
     }
 
-    .progress-head {
+    .progress-top {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
-      gap: 12px;
-    }
-
-    .progress-title-group {
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+      gap: 10px;
     }
 
     .progress-title {
       margin: 0;
-      font-size: 0.96rem;
-      font-weight: 700;
+      font-size: 0.86rem;
+      font-weight: 600;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      min-width: 0;
     }
 
-    .progress-state-row {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .state-badge {
+    .phase-tag {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 10px;
-      border-radius: var(--radius-pill);
-      font-size: 0.76rem;
-      font-weight: 700;
-      background: var(--accent-soft);
-      color: var(--accent);
+      padding: 2px 7px;
+      border-radius: var(--r-xs);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--fg);
+      flex-shrink: 0;
     }
 
-    .state-badge[data-phase="merging"] {
-      background: var(--warning-bg);
-      color: var(--warning);
-      border: 1px solid var(--warning-border);
+    .phase-tag[data-phase="merging"] {
+      color: var(--warn);
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
     }
 
-    .state-badge[data-phase="done"] {
-      background: var(--success-bg);
-      color: var(--success);
-      border: 1px solid var(--success-border);
+    .phase-tag[data-phase="done"] {
+      color: var(--ok);
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
     }
 
-    .state-badge[data-phase="error"] {
-      background: var(--danger-bg);
-      color: var(--danger);
-      border: 1px solid var(--danger-border);
-    }
-
-    .spinner {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      border: 2px solid currentColor;
-      border-right-color: transparent;
-      animation: spin 0.75s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
+    .phase-tag[data-phase="error"] {
+      color: var(--err);
+      border-color: var(--err-border);
+      background: var(--err-bg);
     }
 
     .progress-track {
-      position: relative;
       width: 100%;
-      height: 11px;
-      border-radius: var(--radius-pill);
-      background: var(--surface-subtle);
+      height: 6px;
+      border-radius: var(--r-xs);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
       overflow: hidden;
-      border: 1px solid var(--border-subtle);
     }
 
     .progress-fill {
-      height: 100%;
       width: 100%;
+      height: 100%;
       transform-origin: left center;
       transform: scaleX(0);
-      border-radius: var(--radius-pill);
-      background: linear-gradient(90deg var(--in-oklab), var(--accent), #5ac8fa);
-      transition: transform 200ms ease-out;
+      background: var(--fg);
+      transition: transform 160ms linear;
     }
 
     .progress-fill.is-merging {
       background: repeating-linear-gradient(
         -45deg,
-        var(--warning) 0 12px,
-        color-mix(in oklab, var(--warning) 72%, white) 12px 24px
+        var(--warn) 0 8px,
+        transparent 8px 16px
       );
-      background-size: 34px 34px;
-      animation: stripe-slide 0.9s linear infinite;
+      background-size: 22.6px 22.6px;
+      animation: stripe-move 0.7s linear infinite;
     }
 
-    .progress-fill.is-done {
-      background: var(--success);
-    }
+    .progress-fill.is-done { background: var(--ok); }
 
-    @keyframes stripe-slide {
+    @keyframes stripe-move {
       from { background-position: 0 0; }
-      to { background-position: 34px 0; }
+      to { background-position: 22.6px 0; }
     }
 
-    .progress-stats {
+    .tui-telemetry {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 10px;
-      font-size: 0.82rem;
-      font-variant-numeric: tabular-nums;
-      color: var(--text-secondary);
-    }
-
-    .progress-pct {
-      font-weight: 700;
-      color: var(--text-primary);
-      font-size: 0.9rem;
-    }
-
-    .progress-metrics {
-      display: flex;
-      align-items: center;
-      gap: 14px;
+      gap: 8px;
       font-family: var(--font-mono);
-      font-size: 0.78rem;
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--fg-muted);
     }
 
-    /* =====================================================================
-       10. Session History Card
-       ===================================================================== */
-    .history-card {
-      padding: 20px 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
+    .tui-bar-text {
+      color: var(--fg);
+      letter-spacing: 0.01em;
     }
 
-    .section-head {
+    .tui-metrics {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 12px;
     }
 
-    .section-title {
-      margin: 0;
-      font-size: 0.96rem;
-      font-weight: 700;
-      letter-spacing: -0.015em;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .count-pill {
-      padding: 2px 8px;
-      border-radius: var(--radius-pill);
-      font-size: 0.74rem;
-      font-weight: 700;
-      background: var(--surface-subtle);
-      color: var(--text-secondary);
-      font-variant-numeric: tabular-nums;
-    }
-
+    /* =====================================================================
+       10. Session Downloads Log
+       ===================================================================== */
     .history-empty {
-      padding: 20px 14px;
+      padding: 18px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--fg-subtle);
       text-align: center;
-      border-radius: 16px;
-      border: 1px dashed var(--border-subtle);
-      color: var(--text-tertiary);
-      font-size: 0.84rem;
     }
 
     .history-list {
       list-style: none;
       margin: 0;
       padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
     }
 
-    .history-item {
+    .history-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      padding: 13px 15px;
-      border-radius: 16px;
-      background: var(--surface-glass-strong);
-      border: 1px solid var(--border-subtle);
-      animation: card-enter 220ms ease-out both;
+      gap: 12px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
     }
+
+    .history-row:last-child { border-bottom: none; }
 
     .history-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       min-width: 0;
       flex: 1;
     }
 
-    .history-type-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 11px;
-      display: grid;
-      place-items: center;
+    .ext-tag {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: var(--r-xs);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--fg);
       flex-shrink: 0;
-      background: var(--accent-soft);
-      color: var(--accent);
     }
 
-    .history-type-icon.audio {
-      background: var(--success-bg);
-      color: var(--success);
+    .ext-tag.audio {
+      color: var(--ok);
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
     }
 
-    .history-info {
+    .history-meta {
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
     }
 
-    .history-filename {
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: var(--text-primary);
+    .history-name {
+      font-size: 0.84rem;
+      font-weight: 500;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
     .history-sub {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      font-size: 0.76rem;
-      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--fg-subtle);
       font-variant-numeric: tabular-nums;
     }
 
     .history-actions {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       flex-shrink: 0;
     }
 
-    .action-link {
-      text-decoration: none;
-    }
+    .history-actions a { text-decoration: none; }
 
     /* =====================================================================
-       11. Toast Notification
+       11. Footer Keybinding Legend & Toast
        ===================================================================== */
+    .keybar {
+      width: min(820px, 100%);
+      margin: auto auto 0;
+      padding: 12px 20px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      color: var(--fg-subtle);
+    }
+
+    .keybar-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .keybar-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
     .toast-region {
       position: fixed;
-      bottom: 22px;
-      left: 50%;
-      transform: translateX(-50%);
+      right: 18px;
+      bottom: 18px;
       z-index: 100;
-      pointer-events: none;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      gap: 8px;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: none;
     }
 
     .toast {
       pointer-events: auto;
-      padding: 10px 16px;
-      border-radius: var(--radius-pill);
-      background: var(--surface-glass-strong);
-      backdrop-filter: blur(20px) saturate(180%);
-      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      padding: 7px 12px;
+      border-radius: var(--r-sm);
       border: 1px solid var(--border-strong);
-      box-shadow: var(--shadow-elevated);
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      animation: toast-in 200ms ease-out both;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 500;
+      animation: toast-pop 140ms ease-out both;
     }
 
-    @keyframes toast-in {
-      from {
-        opacity: 0;
-        transform: translateY(10px) scale(0.96);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
+    @keyframes toast-pop {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     /* =====================================================================
        12. Responsive & Reduced Motion
        ===================================================================== */
-    @media (max-width: 720px) {
-      .app-shell {
-        padding: 14px 12px 52px;
-      }
+    @media (max-width: 680px) {
+      .workspace { padding: 14px 12px 36px; }
+      .topbar-inner { padding: 9px 12px; }
+      .brand-host { display: none; }
 
-      .hero-card {
-        padding: 20px 16px;
+      .cmd-form {
+        flex-wrap: wrap;
       }
-
-      .url-form {
-        flex-direction: column;
-        align-items: stretch;
-        padding: 10px;
-      }
-
-      .url-input-wrap {
-        padding-left: 6px;
-      }
-
-      .url-actions {
+      .cmd-actions {
+        width: 100%;
         justify-content: flex-end;
       }
+      .cmd-actions .btn-primary { flex: 1; }
 
-      .url-actions .primary-btn {
-        flex: 1;
-      }
-
-      .video-meta,
-      .skel-header {
+      .video-header,
+      .skel-top {
         grid-template-columns: 1fr;
       }
 
-      .skel-grid {
-        grid-template-columns: 1fr 1fr;
+      .q-row {
+        grid-template-columns: 18px 1fr auto;
       }
+      .q-key, .q-codec { display: none; }
 
-      .segmented-control {
-        width: 100%;
-        min-width: 0;
-      }
-
-      .download-now-btn {
-        width: 100%;
-      }
-
-      .history-item {
+      .history-row {
         flex-direction: column;
         align-items: stretch;
       }
-
-      .history-actions {
-        justify-content: flex-end;
-      }
-
-      .save-dir-bar {
-        flex-wrap: wrap;
-      }
+      .history-actions { justify-content: flex-end; }
+      .keybar { display: none; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1697,292 +1300,203 @@
   </style>
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Top Header Bar -->
-    <header class="glass-card top-bar">
+  <!-- Compact Top Chrome -->
+  <header class="topbar">
+    <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3v12"/>
-            <path d="m7 11 5 5 5-5"/>
-            <path d="M4 19h16"/>
-          </svg>
-        </div>
-        <div class="brand-text">
-          <div class="brand-title">
-            TubeVault
-            <span class="brand-badge">localhost</span>
-          </div>
-          <span class="brand-sub">Private local video &amp; audio engine</span>
-        </div>
+        <span class="brand-mark" aria-hidden="true">&gt;_</span>
+        <span>ytdl</span>
+        <span class="brand-host">127.0.0.1</span>
       </div>
 
-      <div class="top-controls">
+      <div class="topbar-actions">
         <button
           type="button"
           id="statusPill"
-          class="status-pill"
+          class="status-btn"
           data-state="checking"
-          title="Click to inspect or refresh engine status"
+          title="Click to inspect or refresh local engine dependencies"
         >
           <span class="status-dot" aria-hidden="true"></span>
-          <span id="statusPillText">Checking Engine...</span>
+          <span id="statusPillText">checking...</span>
         </button>
 
         <button
           type="button"
           id="themeToggle"
           class="icon-btn theme-toggle"
-          title="Toggle light/dark appearance"
+          title="Toggle light / dark theme"
         >
           <span class="theme-opt-dark">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
             </svg>
-            <span class="sr-only">Switch to dark mode</span>
+            <span class="sr-only">Switch to dark theme</span>
           </span>
           <span class="theme-opt-light">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="4"/>
               <path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/>
               <path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/>
               <path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
             </svg>
-            <span class="sr-only">Switch to light mode</span>
+            <span class="sr-only">Switch to light theme</span>
           </span>
         </button>
       </div>
-    </header>
+    </div>
+  </header>
 
-    <!-- Download Folder Path Control -->
-    <div class="glass-card save-dir-bar">
-      <label class="save-dir-label" for="saveDirInput">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
-        </svg>
-        Save to
-      </label>
-      <input
-        id="saveDirInput"
-        class="save-dir-input"
-        type="text"
-        spellcheck="false"
-        autocomplete="off"
-        placeholder="~/Downloads"
-        aria-label="Download destination folder path"
-      >
-      <button type="button" id="resetSaveDirBtn" class="ghost-btn" title="Reset to default Downloads folder">
-        Default
-      </button>
-      <button type="button" id="openSaveDirBtn" class="ghost-btn" title="Open destination folder">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-        </svg>
-        Open
-      </button>
+  <main class="workspace">
+    <!-- Dependency Diagnostic Box (shown only if a tool is missing or offline) -->
+    <section id="depBanner" class="dep-box" data-severity="warning" hidden aria-live="polite">
+      <div class="dep-top">
+        <div>
+          <h2 id="depBannerTitle" class="dep-title">missing dependencies</h2>
+          <p id="depBannerDesc" class="dep-desc"></p>
+        </div>
+        <button type="button" id="recheckDepsBtn" class="btn btn-sm">re-check</button>
+      </div>
+      <div id="depChips" class="dep-list"></div>
+      <div class="dep-cmd">
+        <code id="depInstallCmd"></code>
+        <button type="button" id="copyInstallCmdBtn" class="btn btn-sm">copy</button>
+      </div>
+    </section>
+
+    <!-- Command Input + Output Path Pane -->
+    <section class="pane" aria-label="Video URL and destination folder">
+      <form id="urlForm" class="cmd-form" novalidate>
+        <span class="cmd-prompt" aria-hidden="true">url&gt;</span>
+        <input
+          id="urlInput"
+          class="cmd-input"
+          type="url"
+          placeholder="paste youtube link (watch, shorts, youtu.be)..."
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="YouTube video URL"
+        >
+        <div class="cmd-actions">
+          <button type="button" id="pasteBtn" class="btn" title="Paste URL from clipboard">Paste</button>
+          <button type="button" id="clearBtn" class="btn" hidden title="Clear URL">Clear</button>
+          <button type="submit" id="fetchBtn" class="btn btn-primary">
+            <span id="fetchBtnLabel">Fetch</span>
+            <kbd>↵</kbd>
+          </button>
+        </div>
+      </form>
+
+      <div class="path-strip">
+        <label class="path-label" for="saveDirInput">out:</label>
+        <input
+          id="saveDirInput"
+          class="path-input"
+          type="text"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="~/Downloads"
+          aria-label="Download destination folder path"
+        >
+        <button type="button" id="resetSaveDirBtn" class="btn btn-sm" title="Reset to default Downloads folder">default</button>
+        <button type="button" id="openSaveDirBtn" class="btn btn-sm" title="Open destination folder">open</button>
+      </div>
+    </section>
+
+    <!-- Inline Error Bar -->
+    <div id="errorAlert" class="error-bar" role="alert" hidden>
+      <div class="error-bar-body">
+        <span id="errorTitle" class="error-bar-title">error</span>
+        <span id="errorMessage" class="error-bar-msg"></span>
+      </div>
+      <div class="error-bar-actions">
+        <button type="button" id="errorRetryBtn" class="btn btn-sm" hidden>retry</button>
+        <button type="button" id="errorDismissBtn" class="btn btn-sm">dismiss</button>
+      </div>
     </div>
 
-    <!-- Actionable Dependency Warning Banner -->
-    <section id="depBanner" class="dep-banner" data-severity="warning" hidden aria-live="polite">
-      <div class="dep-banner-head">
-        <div class="dep-banner-title-wrap">
-          <svg class="dep-banner-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
-            <path d="M12 9v4"/><path d="M12 17h.01"/>
-          </svg>
-          <div>
-            <h2 id="depBannerTitle" class="dep-banner-title">Missing Local Engine Dependencies</h2>
-            <p id="depBannerDesc" class="dep-banner-desc"></p>
+    <!-- Skeleton Loading State -->
+    <section id="skeletonCard" class="pane" hidden aria-busy="true" aria-label="Inspecting video metadata">
+      <div class="pane-head">
+        <span>inspecting streams...</span>
+        <span>yt-dlp</span>
+      </div>
+      <div class="skeleton-body">
+        <div class="skel-top">
+          <div class="skel-block" style="aspect-ratio: 16/9;"></div>
+          <div style="display:flex; flex-direction:column; gap:10px; justify-content:center;">
+            <div class="skel-block" style="height:18px; width:82%;"></div>
+            <div class="skel-block" style="height:18px; width:55%;"></div>
+            <div class="skel-block" style="height:12px; width:38%;"></div>
           </div>
         </div>
-        <button type="button" id="recheckDepsBtn" class="ghost-btn">Re-check</button>
+        <div class="skel-rows">
+          <div class="skel-block" style="height:38px;"></div>
+          <div class="skel-block" style="height:38px;"></div>
+          <div class="skel-block" style="height:38px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stream Inspector & Format Selector Pane -->
+    <section id="previewCard" class="pane" hidden aria-label="Video preview and format selection">
+      <div class="video-header">
+        <div class="thumb-frame">
+          <img id="videoThumb" src="" alt="Video thumbnail" referrerpolicy="no-referrer">
+          <span id="videoDuration" class="duration-tag">00:00:00</span>
+        </div>
+        <div class="video-meta">
+          <h1 id="videoTitle" class="video-title"></h1>
+          <div class="meta-line">
+            <span id="videoChannel"></span>
+            <span id="videoViewsSep" class="meta-sep" hidden>·</span>
+            <span id="videoViewsChip" hidden></span>
+            <span class="meta-sep">·</span>
+            <span id="videoSourceChip">YouTube</span>
+          </div>
+        </div>
       </div>
 
-      <div id="depChips" class="dep-chips"></div>
+      <div class="mode-bar">
+        <div class="tab-group" role="tablist" aria-label="Download format type">
+          <button type="button" id="tabVideo" class="tab-btn" role="tab" aria-selected="true" data-format="video">
+            video/mp4 <kbd>v</kbd>
+          </button>
+          <button type="button" id="tabAudio" class="tab-btn" role="tab" aria-selected="false" data-format="audio">
+            audio/mp3·m4a <kbd>a</kbd>
+          </button>
+        </div>
+        <span id="formatHint" class="mode-note">h.264/best + aac → mp4</span>
+      </div>
 
-      <div class="dep-cmd-row">
-        <code id="depInstallCmd" class="dep-cmd-code"></code>
-        <button type="button" id="copyInstallCmdBtn" class="ghost-btn">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
-            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
-          </svg>
-          Copy Command
+      <div id="qualityGrid" class="quality-list" role="radiogroup" aria-label="Select quality preset"></div>
+
+      <div class="inspector-foot">
+        <div class="cta-spec">
+          selected: <strong id="ctaSummaryText">—</strong>
+        </div>
+        <button type="button" id="downloadBtn" class="btn btn-primary btn-download">
+          <span id="downloadBtnText">Download Now</span>
+          <kbd>d</kbd>
         </button>
       </div>
     </section>
 
-    <!-- Main Workspace -->
-    <main style="display: flex; flex-direction: column; gap: 18px;">
-      <!-- Hero URL Input Card -->
-      <section class="glass-card hero-card" aria-label="Video URL input">
-        <div class="hero-copy">
-          <h1>Download YouTube Video &amp; Audio</h1>
-          <p>4K MP4 muxing &amp; 320kbps MP3 extraction — 100% local on your machine.</p>
-        </div>
-
-        <form id="urlForm" class="url-form" novalidate>
-          <div class="url-input-wrap">
-            <svg class="url-leading-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-            </svg>
-            <input
-              id="urlInput"
-              class="url-input"
-              type="url"
-              placeholder="Paste YouTube URL (watch, shorts, youtu.be)..."
-              autocomplete="off"
-              spellcheck="false"
-              aria-label="YouTube video URL"
-            >
+    <!-- Live TUI Progress Monitor -->
+    <section id="progressCard" class="pane" hidden aria-live="polite" aria-label="Download progress">
+      <div class="pane-head">
+        <span>transfer</span>
+        <span id="progressQualityTag"></span>
+      </div>
+      <div class="progress-body">
+        <div class="progress-top">
+          <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+            <span id="progressBadge" class="phase-tag" data-phase="downloading">
+              <span id="progressBadgeText">downloading</span>
+            </span>
+            <h2 id="progressTitle" class="progress-title"></h2>
           </div>
-
-          <div class="url-actions">
-            <button type="button" id="pasteBtn" class="soft-btn" title="Paste URL from clipboard">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
-                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
-              </svg>
-              Paste
-            </button>
-            <button type="button" id="clearBtn" class="soft-btn" hidden title="Clear URL">
-              Clear
-            </button>
-            <button type="submit" id="fetchBtn" class="primary-btn">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-              </svg>
-              <span id="fetchBtnLabel">Fetch Video</span>
-            </button>
-          </div>
-        </form>
-
-        <!-- Inline Error Alert -->
-        <div id="errorAlert" class="error-alert" role="alert" hidden>
-          <div class="error-alert-left">
-            <svg class="error-alert-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
-            </svg>
-            <div>
-              <p id="errorTitle" class="error-alert-title">Could not fetch video</p>
-              <p id="errorMessage" class="error-alert-msg"></p>
-            </div>
-          </div>
-          <div class="error-alert-actions">
-            <button type="button" id="errorRetryBtn" class="ghost-btn" hidden>Retry</button>
-            <button type="button" id="errorDismissBtn" class="ghost-btn" aria-label="Dismiss error">Dismiss</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Skeleton Shimmer Loading State -->
-      <section id="skeletonCard" class="glass-card skeleton-card" hidden aria-busy="true" aria-label="Fetching video metadata">
-        <div class="skel-header">
-          <div class="skel-box skel-thumb"></div>
-          <div class="skel-lines">
-            <div class="skel-box skel-line" style="width: 88%; height: 22px;"></div>
-            <div class="skel-box skel-line" style="width: 62%; height: 22px;"></div>
-            <div class="skel-box skel-line" style="width: 40%; margin-top: 6px;"></div>
-          </div>
-        </div>
-        <div class="skel-grid">
-          <div class="skel-box skel-pill"></div>
-          <div class="skel-box skel-pill"></div>
-          <div class="skel-box skel-pill"></div>
-        </div>
-      </section>
-
-      <!-- Preview & Format Selector Card -->
-      <section id="previewCard" class="glass-card preview-card" hidden aria-label="Video preview and format selection">
-        <div class="video-meta">
-          <div class="thumb-wrap">
-            <img id="videoThumb" src="" alt="Video thumbnail" referrerpolicy="no-referrer">
-            <span id="videoDuration" class="duration-pill">00:00:00</span>
-          </div>
-          <div class="meta-details">
-            <h2 id="videoTitle" class="video-title"></h2>
-            <div class="meta-badges">
-              <span class="uploader-badge">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
-                  <circle cx="12" cy="7" r="4"/>
-                </svg>
-                <span id="videoChannel"></span>
-              </span>
-              <span id="videoViewsChip" class="meta-chip" hidden></span>
-              <span id="videoSourceChip" class="meta-chip">YouTube</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="format-toolbar">
-          <div class="segmented-control" role="tablist" aria-label="Download format type">
-            <button
-              type="button"
-              id="tabVideo"
-              class="seg-btn"
-              role="tab"
-              aria-selected="true"
-              data-format="video"
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect width="18" height="14" x="3" y="5" rx="2"/>
-                <path d="m10 9 5 3-5 3V9Z"/>
-              </svg>
-              Video (MP4)
-            </button>
-            <button
-              type="button"
-              id="tabAudio"
-              class="seg-btn"
-              role="tab"
-              aria-selected="false"
-              data-format="audio"
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M9 18V5l12-2v13"/>
-                <circle cx="6" cy="18" r="3"/>
-                <circle cx="18" cy="16" r="3"/>
-              </svg>
-              Audio (MP3 / M4A)
-            </button>
-          </div>
-          <span id="formatHint" class="format-hint">H.264 / best compatible MP4 + AAC merged via FFmpeg</span>
-        </div>
-
-        <div id="qualityGrid" class="quality-grid" role="radiogroup" aria-label="Select quality preset"></div>
-
-        <div class="download-cta-row">
-          <div class="cta-summary">
-            <span>Ready to save</span>
-            <strong id="ctaSummaryText">Select a quality preset</strong>
-          </div>
-          <button type="button" id="downloadBtn" class="primary-btn download-now-btn">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="7 10 12 15 17 10"/>
-              <line x1="12" x2="12" y1="15" y2="3"/>
-            </svg>
-            <span id="downloadBtnText">Download Now</span>
-          </button>
-        </div>
-      </section>
-
-      <!-- Live Progress Card -->
-      <section id="progressCard" class="glass-card progress-card" hidden aria-live="polite" aria-label="Download progress">
-        <div class="progress-head">
-          <div class="progress-title-group">
-            <h3 id="progressTitle" class="progress-title">Downloading...</h3>
-            <div class="progress-state-row">
-              <span id="progressBadge" class="state-badge" data-phase="downloading">
-                <span id="progressSpinner" class="spinner" aria-hidden="true"></span>
-                <span id="progressBadgeText">Starting download...</span>
-              </span>
-              <span id="progressQualityTag" class="meta-chip"></span>
-            </div>
-          </div>
-          <button type="button" id="cancelDownloadBtn" class="danger-btn">Cancel</button>
+          <button type="button" id="cancelDownloadBtn" class="btn btn-sm btn-danger">cancel</button>
         </div>
 
         <div
@@ -1996,44 +1510,46 @@
           <div id="progressFill" class="progress-fill"></div>
         </div>
 
-        <div class="progress-stats">
-          <span id="progressPct" class="progress-pct">0.0%</span>
-          <div class="progress-metrics">
-            <span id="progressSpeed">Speed: --</span>
-            <span id="progressEta">ETA: --:--</span>
+        <div class="tui-telemetry">
+          <span id="tuiBarText" class="tui-bar-text">[░░░░░░░░░░░░░░░░░░░░]   0.0%</span>
+          <div class="tui-metrics">
+            <span id="progressSpeed">speed: --</span>
+            <span id="progressEta">eta: --:--</span>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- Session Downloads History -->
-      <section class="glass-card history-card" aria-label="Completed downloads this session">
-        <div class="section-head">
-          <h2 class="section-title">
-            Session Downloads
-            <span id="historyCount" class="count-pill">0</span>
-          </h2>
-          <button type="button" id="clearHistoryBtn" class="ghost-btn" hidden>Clear List</button>
-        </div>
+    <!-- Session Downloads Log -->
+    <section class="pane" aria-label="Completed downloads this session">
+      <div class="pane-head">
+        <span>session downloads (<span id="historyCount">0</span>)</span>
+        <button type="button" id="clearHistoryBtn" class="btn btn-sm" hidden>clear</button>
+      </div>
+      <div id="historyEmpty" class="history-empty">
+        no downloads in this session yet
+      </div>
+      <ul id="historyList" class="history-list" hidden></ul>
+    </section>
+  </main>
 
-        <div id="historyEmpty" class="history-empty">
-          Completed downloads from this session will appear here with quick folder &amp; browser save actions.
-        </div>
+  <!-- Subtle Keyboard Legend -->
+  <footer class="keybar">
+    <div class="keybar-group">
+      <span class="keybar-item"><kbd>/</kbd> focus url</span>
+      <span class="keybar-item"><kbd>v</kbd><kbd>a</kbd> mode</span>
+      <span class="keybar-item"><kbd>1</kbd>–<kbd>6</kbd> quality</span>
+      <span class="keybar-item"><kbd>d</kbd> download</span>
+    </div>
+    <span>local only · zero telemetry</span>
+  </footer>
 
-        <ul id="historyList" class="history-list" hidden></ul>
-      </section>
-    </main>
-  </div>
-
-  <!-- Floating Toast Container -->
   <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
 
   <script>
     (() => {
       "use strict";
 
-      /* -------------------------------------------------------------------
-         State
-         ------------------------------------------------------------------- */
       const STORAGE_SAVE_DIR = "ytdl_save_dir";
       const STORAGE_SCHEME = "color-scheme";
 
@@ -2050,9 +1566,6 @@
         history: [],
       };
 
-      /* -------------------------------------------------------------------
-         DOM References
-         ------------------------------------------------------------------- */
       const $ = (id) => document.getElementById(id);
       const els = {
         metaColorScheme: document.querySelector('meta[name="color-scheme"]'),
@@ -2086,6 +1599,7 @@
         videoDuration: $("videoDuration"),
         videoTitle: $("videoTitle"),
         videoChannel: $("videoChannel"),
+        videoViewsSep: $("videoViewsSep"),
         videoViewsChip: $("videoViewsChip"),
         videoSourceChip: $("videoSourceChip"),
         tabVideo: $("tabVideo"),
@@ -2098,13 +1612,12 @@
         progressCard: $("progressCard"),
         progressTitle: $("progressTitle"),
         progressBadge: $("progressBadge"),
-        progressSpinner: $("progressSpinner"),
         progressBadgeText: $("progressBadgeText"),
         progressQualityTag: $("progressQualityTag"),
         cancelDownloadBtn: $("cancelDownloadBtn"),
         progressTrack: $("progressTrack"),
         progressFill: $("progressFill"),
-        progressPct: $("progressPct"),
+        tuiBarText: $("tuiBarText"),
         progressSpeed: $("progressSpeed"),
         progressEta: $("progressEta"),
         historyCount: $("historyCount"),
@@ -2115,35 +1628,27 @@
       };
 
       /* -------------------------------------------------------------------
-         Helpers
+         Utilities
          ------------------------------------------------------------------- */
-      function safeStorageGet(key) {
-        try { return localStorage.getItem(key); } catch { return null; }
-      }
+      function storageGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+      function storageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
+      function storageDel(k) { try { localStorage.removeItem(k); } catch {} }
 
-      function safeStorageSet(key, val) {
-        try { localStorage.setItem(key, val); } catch {}
-      }
-
-      function safeStorageRemove(key) {
-        try { localStorage.removeItem(key); } catch {}
-      }
-
-      function showToast(message) {
-        const toast = document.createElement("div");
-        toast.className = "toast";
-        toast.textContent = message;
-        els.toastRegion.appendChild(toast);
+      function showToast(msg) {
+        const el = document.createElement("div");
+        el.className = "toast";
+        el.textContent = msg;
+        els.toastRegion.appendChild(el);
         setTimeout(() => {
-          toast.style.opacity = "0";
-          toast.style.transition = "opacity 180ms ease-out";
-          setTimeout(() => toast.remove(), 200);
-        }, 2600);
+          el.style.opacity = "0";
+          el.style.transition = "opacity 150ms ease-out";
+          setTimeout(() => el.remove(), 160);
+        }, 2200);
       }
 
-      function showError(title, message, retryFn = null) {
+      function showError(title, msg, retryFn = null) {
         els.errorTitle.textContent = title;
-        els.errorMessage.textContent = message;
+        els.errorMessage.textContent = msg;
         state.lastRetryAction = retryFn;
         els.errorRetryBtn.hidden = typeof retryFn !== "function";
         els.errorAlert.hidden = false;
@@ -2154,50 +1659,57 @@
         state.lastRetryAction = null;
       }
 
-      function formatViews(count) {
-        if (typeof count !== "number" || count <= 0) return "";
-        if (count >= 1_000_000_000) return `${(count / 1_000_000_000).toFixed(1)}B views`;
-        if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M views`;
-        if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K views`;
-        return `${count.toLocaleString()} views`;
+      function formatViews(n) {
+        if (typeof n !== "number" || n <= 0) return "";
+        if (n >= 1e9) return `${(n / 1e9).toFixed(1)}B views`;
+        if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M views`;
+        if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K views`;
+        return `${n.toLocaleString()} views`;
       }
 
-      function looksLikeUrl(text) {
-        return /^https?:\/\/[^\s]+\.[^\s]+/i.test((text || "").trim());
+      function looksLikeUrl(str) {
+        return /^https?:\/\/[^\s]+\.[^\s]+/i.test((str || "").trim());
+      }
+
+      function renderAsciiBar(percent, width = 20) {
+        const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+        const filled = Math.round((clamped / 100) * width);
+        const bar = "█".repeat(filled) + "░".repeat(width - filled);
+        const pctStr = clamped.toFixed(1).padStart(5, " ");
+        return `[${bar}] ${pctStr}%`;
       }
 
       /* -------------------------------------------------------------------
-         Theme Toggle (Modern Web Guidance Two-State System-Aware Override)
+         Theme Toggle (System-Aware Two-State Override)
          ------------------------------------------------------------------- */
-      const darkMediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+      const darkMQ = window.matchMedia("(prefers-color-scheme: dark)");
 
       function applyStoredScheme() {
-        const stored = safeStorageGet(STORAGE_SCHEME);
+        const saved = storageGet(STORAGE_SCHEME);
         els.metaColorScheme.content =
-          stored === "light" || stored === "dark" ? stored : "light dark";
+          saved === "light" || saved === "dark" ? saved : "light dark";
       }
 
       els.themeToggle.addEventListener("click", () => {
-        const sysScheme = darkMediaQuery.matches ? "dark" : "light";
-        const stored = safeStorageGet(STORAGE_SCHEME);
-        const rendered = stored === "light" || stored === "dark" ? stored : sysScheme;
-        const target = rendered === "dark" ? "light" : "dark";
+        const sys = darkMQ.matches ? "dark" : "light";
+        const saved = storageGet(STORAGE_SCHEME);
+        const current = saved === "light" || saved === "dark" ? saved : sys;
+        const target = current === "dark" ? "light" : "dark";
 
-        if (target === sysScheme) {
-          safeStorageRemove(STORAGE_SCHEME);
+        if (target === sys) {
+          storageDel(STORAGE_SCHEME);
           els.metaColorScheme.content = "light dark";
-          showToast(`Theme reset to System (${sysScheme})`);
+          showToast(`theme: system (${sys})`);
         } else {
-          safeStorageSet(STORAGE_SCHEME, target);
+          storageSet(STORAGE_SCHEME, target);
           els.metaColorScheme.content = target;
-          showToast(`Switched to ${target} theme`);
+          showToast(`theme: ${target}`);
         }
       });
 
       window.addEventListener("storage", (e) => {
-        if (e.key === STORAGE_SCHEME) {
-          applyStoredScheme();
-        } else if (e.key === STORAGE_SAVE_DIR) {
+        if (e.key === STORAGE_SCHEME) applyStoredScheme();
+        if (e.key === STORAGE_SAVE_DIR) {
           els.saveDirInput.value = e.newValue || state.defaultSaveDir;
         }
       });
@@ -2207,43 +1719,36 @@
          ------------------------------------------------------------------- */
       function initSaveDir(defaultDir) {
         state.defaultSaveDir = defaultDir || "";
-        const stored = safeStorageGet(STORAGE_SAVE_DIR);
-        els.saveDirInput.value = stored || state.defaultSaveDir;
+        els.saveDirInput.value = storageGet(STORAGE_SAVE_DIR) || state.defaultSaveDir;
         els.saveDirInput.placeholder = state.defaultSaveDir || "~/Downloads";
       }
 
       els.saveDirInput.addEventListener("input", () => {
-        const val = els.saveDirInput.value.trim();
-        if (val) {
-          safeStorageSet(STORAGE_SAVE_DIR, val);
-        } else {
-          safeStorageRemove(STORAGE_SAVE_DIR);
-        }
+        const v = els.saveDirInput.value.trim();
+        if (v) storageSet(STORAGE_SAVE_DIR, v);
+        else storageDel(STORAGE_SAVE_DIR);
       });
 
       els.resetSaveDirBtn.addEventListener("click", () => {
-        safeStorageRemove(STORAGE_SAVE_DIR);
+        storageDel(STORAGE_SAVE_DIR);
         els.saveDirInput.value = state.defaultSaveDir;
-        showToast("Download folder reset to default");
+        showToast("save dir reset to default");
       });
 
-      els.openSaveDirBtn.addEventListener("click", async () => {
+      els.openSaveDirBtn.addEventListener("click", () => {
         const dir = els.saveDirInput.value.trim() || state.defaultSaveDir;
-        if (!dir) return;
-        await openFolder({ save_dir: dir });
+        if (dir) openFolder({ save_dir: dir });
       });
 
       /* -------------------------------------------------------------------
-         Health & Dependency Check
+         Engine Health Check
          ------------------------------------------------------------------- */
       async function checkHealth(refresh = false) {
         els.statusPill.dataset.state = "checking";
-        els.statusPillText.textContent = "Checking Engine...";
+        els.statusPillText.textContent = "checking...";
 
         try {
-          const res = await fetch(`/api/health${refresh ? "?refresh=1" : ""}`, {
-            cache: "no-store",
-          });
+          const res = await fetch(`/api/health${refresh ? "?refresh=1" : ""}`, { cache: "no-store" });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
           state.health = data;
@@ -2254,74 +1759,73 @@
             state.defaultSaveDir = data.default_save_dir || state.defaultSaveDir;
           }
 
-          renderHealthUI(data);
+          renderHealth(data);
         } catch {
           state.health = null;
           els.statusPill.dataset.state = "offline";
-          els.statusPillText.textContent = "Backend Offline";
+          els.statusPillText.textContent = "backend offline";
           els.depBanner.dataset.severity = "error";
-          els.depBannerTitle.textContent = "Local Backend Unreachable";
+          els.depBannerTitle.textContent = "local backend unreachable";
           els.depBannerDesc.textContent =
-            "Could not connect to server.py on localhost. Start the backend with `python server.py` and click Re-check.";
+            "Cannot reach server.py on localhost. Start it with `uv run server.py` or `python server.py`.";
           els.depChips.replaceChildren();
-          els.depInstallCmd.textContent = "python server.py";
+          els.depInstallCmd.textContent = "uv run server.py";
           els.depBanner.hidden = false;
         }
       }
 
-      function renderHealthUI(data) {
+      function renderHealth(data) {
         const deps = data.dependencies || {};
         if (data.all_ok) {
           els.statusPill.dataset.state = "ready";
-          els.statusPillText.textContent = "Local Engine Ready";
+          els.statusPillText.textContent = "local engine ready";
           els.depBanner.hidden = true;
           return;
         }
 
         if (data.status === "error") {
           els.statusPill.dataset.state = "error";
-          els.statusPillText.textContent = "Engine Missing yt-dlp";
+          els.statusPillText.textContent = "missing yt-dlp";
           els.depBanner.dataset.severity = "error";
-          els.depBannerTitle.textContent = "Action Required: yt-dlp Not Found";
+          els.depBannerTitle.textContent = "required tool missing: yt-dlp";
         } else {
           els.statusPill.dataset.state = "degraded";
-          els.statusPillText.textContent = `Engine Ready · Missing ${data.missing.join(", ")}`;
+          els.statusPillText.textContent = `missing: ${data.missing.join(", ")}`;
           els.depBanner.dataset.severity = "warning";
-          els.depBannerTitle.textContent = `Optional Engine Tools Missing (${data.missing.join(", ")})`;
+          els.depBannerTitle.textContent = `missing engine tools (${data.missing.join(", ")})`;
         }
 
         els.depBannerDesc.textContent = (data.warnings || []).join(" ");
         els.depInstallCmd.textContent = data.install_commands?.recommended || "";
 
-        const chipSpecs = [
+        const items = [
           {
             name: "yt-dlp",
             ok: Boolean(deps.yt_dlp?.installed),
-            detail: deps.yt_dlp?.version || "Not installed",
+            detail: deps.yt_dlp?.version || "missing",
           },
           {
-            name: "FFmpeg",
+            name: "ffmpeg",
             ok: Boolean(deps.ffmpeg?.installed),
-            detail: deps.ffmpeg?.version || "Missing (needed for 1080p+/MP3)",
+            detail: deps.ffmpeg?.version || "missing",
           },
           {
-            name: "JS Runtime",
+            name: "js",
             ok: Boolean(deps.js_runtime?.installed),
             detail: deps.js_runtime?.installed
-              ? `${deps.js_runtime.active} (${deps.js_runtime[deps.js_runtime.active]?.version || "ready"})`
-              : "Install Deno or Node.js",
+              ? `${deps.js_runtime.active} ${deps.js_runtime[deps.js_runtime.active]?.version || ""}`.trim()
+              : "missing deno/node",
           },
         ];
 
         els.depChips.replaceChildren(
-          ...chipSpecs.map((item) => {
-            const chip = document.createElement("span");
-            chip.className = `dep-chip ${item.ok ? "ok" : "missing"}`;
-            chip.textContent = `${item.ok ? "✓" : "✕"} ${item.name}: ${item.detail}`;
-            return chip;
+          ...items.map((item) => {
+            const tag = document.createElement("span");
+            tag.className = `dep-tag ${item.ok ? "ok" : "missing"}`;
+            tag.textContent = `[${item.ok ? "ok" : "err"}] ${item.name}: ${item.detail}`;
+            return tag;
           })
         );
-
         els.depBanner.hidden = false;
       }
 
@@ -2330,12 +1834,12 @@
           els.depBanner.hidden = false;
           els.depBanner.scrollIntoView({ behavior: "smooth", block: "nearest" });
         } else {
-          checkHealth(true).then(() => showToast("Local engine status verified"));
+          checkHealth(true).then(() => showToast("engine health verified"));
         }
       });
 
       els.recheckDepsBtn.addEventListener("click", () => {
-        checkHealth(true).then(() => showToast("Dependencies re-checked"));
+        checkHealth(true).then(() => showToast("dependencies re-checked"));
       });
 
       els.copyInstallCmdBtn.addEventListener("click", async () => {
@@ -2343,65 +1847,55 @@
         if (!cmd) return;
         try {
           await navigator.clipboard.writeText(cmd);
-          showToast("Install command copied");
+          showToast("command copied");
         } catch {
-          showToast("Select and copy the command manually");
+          showToast("copy manually from box");
         }
       });
 
       /* -------------------------------------------------------------------
-         URL Input, Paste, Clear & Metadata Fetching
+         URL Input, Paste, Clear & Metadata Fetch
          ------------------------------------------------------------------- */
-      function syncClearButton() {
+      function syncClearBtn() {
         els.clearBtn.hidden = !els.urlInput.value.trim();
       }
 
       els.urlInput.addEventListener("input", () => {
-        syncClearButton();
-        if (!els.urlInput.value.trim()) {
-          hideError();
-        }
+        syncClearBtn();
+        if (!els.urlInput.value.trim()) hideError();
       });
 
       els.urlInput.addEventListener("paste", () => {
-        // Wait a tick for pasted text to land in the input
         setTimeout(() => {
-          syncClearButton();
+          syncClearBtn();
           const val = els.urlInput.value.trim();
-          if (looksLikeUrl(val) && !state.isFetching) {
-            fetchVideoInfo(val);
-          }
+          if (looksLikeUrl(val) && !state.isFetching) fetchVideoInfo(val);
         }, 20);
       });
 
       els.pasteBtn.addEventListener("click", async () => {
-        if (!navigator.clipboard || !navigator.clipboard.readText) {
+        if (!navigator.clipboard?.readText) {
           els.urlInput.focus();
-          showToast("Press Ctrl+V / ⌘V to paste your URL");
+          showToast("press Ctrl+V / ⌘V to paste");
           return;
         }
         try {
           const text = (await navigator.clipboard.readText()).trim();
-          if (!text) {
-            showToast("Clipboard is empty");
-            return;
-          }
+          if (!text) { showToast("clipboard is empty"); return; }
           els.urlInput.value = text;
-          syncClearButton();
+          syncClearBtn();
           hideError();
-          showToast("Pasted from clipboard");
-          if (looksLikeUrl(text)) {
-            fetchVideoInfo(text);
-          }
+          if (looksLikeUrl(text)) fetchVideoInfo(text);
+          else showToast("pasted text");
         } catch {
           els.urlInput.focus();
-          showToast("Clipboard access blocked — press Ctrl+V / ⌘V");
+          showToast("clipboard blocked — press Ctrl+V / ⌘V");
         }
       });
 
       els.clearBtn.addEventListener("click", () => {
         els.urlInput.value = "";
-        syncClearButton();
+        syncClearBtn();
         hideError();
         state.videoInfo = null;
         state.selectedPresetId = null;
@@ -2413,7 +1907,7 @@
         e.preventDefault();
         const url = els.urlInput.value.trim();
         if (!url) {
-          showError("Missing URL", "Paste a YouTube video link to inspect available formats.");
+          showError("missing url", "Paste a YouTube video URL to inspect available streams.");
           els.urlInput.focus();
           return;
         }
@@ -2443,42 +1937,38 @@
             body: JSON.stringify({ url }),
           });
           const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            throw new Error(data.detail || `Server responded with status ${res.status}`);
-          }
-
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
           state.videoInfo = data;
-          renderPreviewCard(data);
+          renderPreview(data);
         } catch (err) {
-          const msg = err instanceof Error ? err.message : "Failed to inspect video URL.";
-          showError("Could not fetch video info", msg, () => fetchVideoInfo(url));
+          showError(
+            "fetch failed",
+            err instanceof Error ? err.message : "Could not inspect video URL.",
+            () => fetchVideoInfo(url)
+          );
         } finally {
           state.isFetching = false;
           els.skeletonCard.hidden = true;
           els.fetchBtn.disabled = false;
-          els.fetchBtnLabel.textContent = "Fetch Video";
+          els.fetchBtnLabel.textContent = "Fetch";
         }
       }
 
       /* -------------------------------------------------------------------
-         Preview & Format Selector Rendering
+         Stream Inspector & Quality Table
          ------------------------------------------------------------------- */
-      function renderPreviewCard(info) {
+      function renderPreview(info) {
         els.videoTitle.textContent = info.title || "Untitled Video";
         els.videoTitle.title = info.title || "";
         els.videoChannel.textContent = info.channel || "Unknown Channel";
         els.videoDuration.textContent = info.duration_formatted || "00:00:00";
         els.videoSourceChip.textContent = info.extractor || "YouTube";
 
-        const viewsStr = formatViews(info.view_count);
-        if (viewsStr) {
-          els.videoViewsChip.textContent = viewsStr;
-          els.videoViewsChip.hidden = false;
-        } else {
-          els.videoViewsChip.hidden = true;
-        }
+        const views = formatViews(info.view_count);
+        els.videoViewsChip.textContent = views;
+        els.videoViewsChip.hidden = !views;
+        els.videoViewsSep.hidden = !views;
 
-        // Load direct thumbnail with automatic fallback to local proxy
         els.videoThumb.onerror = () => {
           if (info.thumbnail_proxy && !els.videoThumb.dataset.usedProxy) {
             els.videoThumb.dataset.usedProxy = "1";
@@ -2489,7 +1979,7 @@
         els.videoThumb.src = info.thumbnail || info.thumbnail_proxy || "";
         els.videoThumb.alt = `Thumbnail for ${info.title || "video"}`;
 
-        renderQualityOptions();
+        renderQualityRows();
         els.previewCard.hidden = false;
       }
 
@@ -2499,135 +1989,122 @@
         els.tabAudio.setAttribute("aria-selected", String(type === "audio"));
         els.formatHint.textContent =
           type === "video"
-            ? "H.264 / best compatible MP4 + AAC merged via FFmpeg"
-            : "Extracted via FFmpeg with embedded cover art & metadata tags";
+            ? "h.264/best + aac → mp4"
+            : "ffmpeg extract + cover art + metadata";
         state.selectedPresetId = null;
-        renderQualityOptions();
+        renderQualityRows();
       }
 
       els.tabVideo.addEventListener("click", () => setFormatType("video"));
       els.tabAudio.addEventListener("click", () => setFormatType("audio"));
 
-      [els.tabVideo, els.tabAudio].forEach((tab) => {
-        tab.addEventListener("keydown", (e) => {
-          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-            e.preventDefault();
-            const next = state.formatType === "video" ? "audio" : "video";
-            setFormatType(next);
-            (next === "video" ? els.tabVideo : els.tabAudio).focus();
-          }
-        });
-      });
-
-      function getCurrentPresets() {
-        if (!state.videoInfo?.formats) return [];
-        return state.videoInfo.formats[state.formatType] || [];
+      function getPresets() {
+        return state.videoInfo?.formats?.[state.formatType] || [];
       }
 
       function getSelectedPreset() {
-        const presets = getCurrentPresets();
-        return presets.find((p) => p.id === state.selectedPresetId) || presets[0] || null;
+        const list = getPresets();
+        return list.find((p) => p.id === state.selectedPresetId) || list[0] || null;
       }
 
-      function renderQualityOptions() {
-        const presets = getCurrentPresets();
+      function renderQualityRows() {
+        const presets = getPresets();
         if (!presets.length) {
           els.qualityGrid.replaceChildren();
           els.downloadBtn.disabled = true;
           return;
         }
 
-        // Default selection: 1080p if available for video, else highest; MP3 for audio
         if (!presets.some((p) => p.id === state.selectedPresetId)) {
-          const preferred =
+          const def =
             state.formatType === "video"
               ? presets.find((p) => p.id === "1080") || presets[0]
               : presets[0];
-          state.selectedPresetId = preferred.id;
+          state.selectedPresetId = def.id;
         }
 
-        const fragment = document.createDocumentFragment();
-        presets.forEach((preset) => {
-          const selected = preset.id === state.selectedPresetId;
-          const card = document.createElement("button");
-          card.type = "button";
-          card.className = "quality-card";
-          card.setAttribute("role", "radio");
-          card.setAttribute("aria-checked", String(selected));
-          card.tabIndex = selected ? 0 : -1;
-          card.dataset.presetId = preset.id;
+        const frag = document.createDocumentFragment();
+        presets.forEach((p, idx) => {
+          const checked = p.id === state.selectedPresetId;
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "q-row";
+          row.setAttribute("role", "radio");
+          row.setAttribute("aria-checked", String(checked));
+          row.tabIndex = checked ? 0 : -1;
+          row.dataset.presetId = p.id;
 
-          const top = document.createElement("div");
-          top.className = "quality-card-top";
-          const label = document.createElement("span");
-          label.className = "quality-label";
-          label.textContent = preset.label;
-          const badge = document.createElement("span");
-          badge.className = "quality-badge";
-          badge.textContent = preset.badge || preset.container;
-          top.append(label, badge);
+          const key = document.createElement("kbd");
+          key.className = "q-key";
+          key.textContent = String(idx + 1);
 
-          const mid = document.createElement("div");
-          mid.className = "quality-card-mid";
-          const codec = document.createElement("span");
-          codec.className = "codec-tag";
-          codec.textContent = `${preset.container} · ${preset.codec}`;
-          mid.appendChild(codec);
-          if (preset.fps) {
-            const fpsTag = document.createElement("span");
-            fpsTag.className = "fps-tag";
-            fpsTag.textContent = `${preset.fps}fps`;
-            mid.appendChild(fpsTag);
+          const radio = document.createElement("span");
+          radio.className = "q-radio";
+          radio.setAttribute("aria-hidden", "true");
+          radio.textContent = checked ? "●" : "○";
+
+          const labelWrap = document.createElement("span");
+          labelWrap.className = "q-label";
+          labelWrap.textContent = p.label;
+          if (p.badge) {
+            const b = document.createElement("span");
+            b.className = "q-badge";
+            b.textContent = p.badge;
+            labelWrap.appendChild(b);
           }
 
-          const bottom = document.createElement("div");
-          bottom.className = "quality-card-bottom";
-          const sizeSpan = document.createElement("span");
-          sizeSpan.textContent = preset.estimated_size || "Size varies";
-          bottom.appendChild(sizeSpan);
-
-          if (preset.requires_ffmpeg && !preset.ffmpeg_ready) {
-            const warn = document.createElement("span");
-            warn.className = "quality-warn";
-            warn.textContent = "Needs FFmpeg";
-            bottom.appendChild(warn);
+          const codecWrap = document.createElement("span");
+          codecWrap.className = "q-codec";
+          codecWrap.textContent = `${p.container} · ${p.codec}`;
+          if (p.fps) {
+            const f = document.createElement("span");
+            f.className = "q-fps";
+            f.textContent = `${p.fps}fps`;
+            codecWrap.appendChild(f);
+          }
+          if (p.requires_ffmpeg && !p.ffmpeg_ready) {
+            const w = document.createElement("span");
+            w.className = "q-warn";
+            w.textContent = "[needs ffmpeg]";
+            codecWrap.appendChild(w);
           }
 
-          card.append(top, mid, bottom);
-          card.addEventListener("click", () => {
-            state.selectedPresetId = preset.id;
-            renderQualityOptions();
+          const size = document.createElement("span");
+          size.className = "q-size";
+          size.textContent = p.estimated_size || "varies";
+
+          row.append(key, radio, labelWrap, codecWrap, size);
+
+          row.addEventListener("click", () => {
+            state.selectedPresetId = p.id;
+            renderQualityRows();
           });
-          card.addEventListener("keydown", (e) => {
-            if (["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(e.key)) {
+
+          row.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
-              const idx = presets.findIndex((p) => p.id === preset.id);
-              const dir = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
-              const nextIdx = (idx + dir + presets.length) % presets.length;
+              const nextIdx = (idx + (e.key === "ArrowDown" ? 1 : -1) + presets.length) % presets.length;
               state.selectedPresetId = presets[nextIdx].id;
-              renderQualityOptions();
-              const nextBtn = els.qualityGrid.querySelector(`[data-preset-id="${presets[nextIdx].id}"]`);
-              if (nextBtn) nextBtn.focus();
+              renderQualityRows();
+              els.qualityGrid.querySelector(`[data-preset-id="${presets[nextIdx].id}"]`)?.focus();
             }
           });
-          fragment.appendChild(card);
+
+          frag.appendChild(row);
         });
 
-        els.qualityGrid.replaceChildren(fragment);
-        updateDownloadCta();
+        els.qualityGrid.replaceChildren(frag);
+        updateCta();
       }
 
-      function updateDownloadCta() {
-        const preset = getSelectedPreset();
-        if (!preset) {
-          els.downloadBtn.disabled = true;
-          return;
-        }
+      function updateCta() {
+        const p = getSelectedPreset();
+        if (!p) { els.downloadBtn.disabled = true; return; }
         els.downloadBtn.disabled = state.isDownloading;
-        els.ctaSummaryText.textContent = `${preset.label} · ${preset.container} (${preset.estimated_size})`;
+        els.ctaSummaryText.textContent = `${p.container.toLowerCase()} · ${p.label} · ${p.estimated_size}`;
         els.downloadBtnText.textContent = state.isDownloading
           ? "Downloading..."
-          : `Download ${preset.container}`;
+          : `Download ${p.container}`;
       }
 
       /* -------------------------------------------------------------------
@@ -2640,10 +2117,17 @@
           state.activeEventSource.close();
           state.activeEventSource = null;
         }
-        finishDownloadState();
+        finishDownload();
         els.progressCard.hidden = true;
-        showToast("Download cancelled");
+        showToast("download cancelled");
       });
+
+      function setProgress(pct) {
+        const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+        els.progressFill.style.transform = `scaleX(${clamped / 100})`;
+        els.tuiBarText.textContent = renderAsciiBar(clamped);
+        els.progressTrack.setAttribute("aria-valuenow", String(Math.round(clamped)));
+      }
 
       function startDownload() {
         const info = state.videoInfo;
@@ -2657,7 +2141,7 @@
         }
 
         state.isDownloading = true;
-        updateDownloadCta();
+        updateCta();
 
         const targetUrl = info.webpage_url || els.urlInput.value.trim();
         const saveDir = els.saveDirInput.value.trim() || state.defaultSaveDir;
@@ -2668,124 +2152,97 @@
         });
         if (saveDir) params.set("save_dir", saveDir);
 
-        // Initialize Progress UI
-        els.progressTitle.textContent = info.title || "Downloading media...";
+        els.progressTitle.textContent = info.title || "downloading...";
         els.progressQualityTag.textContent = `${preset.label} · ${preset.container}`;
         els.progressBadge.dataset.phase = "downloading";
-        els.progressSpinner.hidden = false;
-        els.progressBadgeText.textContent = "Connecting to local engine...";
+        els.progressBadgeText.textContent = "connecting";
         els.progressFill.className = "progress-fill";
-        setProgressBar(0);
-        els.progressSpeed.textContent = "Speed: --";
-        els.progressEta.textContent = "ETA: --:--";
+        setProgress(0);
+        els.progressSpeed.textContent = "speed: --";
+        els.progressEta.textContent = "eta: --:--";
         els.cancelDownloadBtn.hidden = false;
         els.progressCard.hidden = false;
         els.progressCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
 
         const es = new EventSource(`/api/download?${params.toString()}`);
         state.activeEventSource = es;
-        let receivedTerminalEvent = false;
+        let terminal = false;
 
-        es.onmessage = (event) => {
-          let payload;
-          try {
-            payload = JSON.parse(event.data);
-          } catch {
-            return;
-          }
+        es.onmessage = (ev) => {
+          let data;
+          try { data = JSON.parse(ev.data); } catch { return; }
 
-          const status = payload.status;
-
-          if (status === "downloading") {
-            const pct = typeof payload.percent === "number" ? payload.percent : 0;
+          if (data.status === "downloading") {
             els.progressBadge.dataset.phase = "downloading";
-            els.progressSpinner.hidden = false;
-            els.progressBadgeText.textContent = payload.message || "Downloading...";
+            els.progressBadgeText.textContent = "downloading";
             els.progressFill.className = "progress-fill";
-            setProgressBar(pct);
-            els.progressSpeed.textContent = payload.speed ? `Speed: ${payload.speed}` : "Speed: --";
-            els.progressEta.textContent = payload.eta ? `ETA: ${payload.eta}` : "ETA: --:--";
-          } else if (status === "merging") {
+            setProgress(data.percent);
+            els.progressSpeed.textContent = data.speed ? `speed: ${data.speed}` : "speed: --";
+            els.progressEta.textContent = data.eta ? `eta: ${data.eta}` : "eta: --:--";
+          } else if (data.status === "merging") {
             els.progressBadge.dataset.phase = "merging";
-            els.progressSpinner.hidden = false;
-            els.progressBadgeText.textContent =
-              payload.message || "Merging video + audio with FFmpeg...";
+            els.progressBadgeText.textContent = "ffmpeg merge";
             els.progressFill.className = "progress-fill is-merging";
-            setProgressBar(typeof payload.percent === "number" ? payload.percent : 99);
-            els.progressSpeed.textContent = "Processing with FFmpeg";
-            els.progressEta.textContent = "Almost done";
-          } else if (status === "done") {
-            receivedTerminalEvent = true;
+            setProgress(typeof data.percent === "number" ? data.percent : 99);
+            els.progressSpeed.textContent = data.message || "merging video + audio with ffmpeg...";
+            els.progressEta.textContent = "";
+          } else if (data.status === "done") {
+            terminal = true;
             es.close();
             state.activeEventSource = null;
             els.progressBadge.dataset.phase = "done";
-            els.progressSpinner.hidden = true;
-            els.progressBadgeText.textContent = "Download complete";
+            els.progressBadgeText.textContent = "done";
             els.progressFill.className = "progress-fill is-done";
-            setProgressBar(100);
-            els.progressSpeed.textContent = payload.size_formatted || "Saved";
-            els.progressEta.textContent = "Done";
+            setProgress(100);
+            els.progressSpeed.textContent = data.size_formatted || "saved";
+            els.progressEta.textContent = data.filename || "";
             els.cancelDownloadBtn.hidden = true;
-
-            addHistoryItem(payload);
-            finishDownloadState();
-            showToast(`Saved ${payload.filename}`);
-          } else if (status === "error") {
-            receivedTerminalEvent = true;
+            addHistory(data);
+            finishDownload();
+            showToast(`saved: ${data.filename}`);
+          } else if (data.status === "error") {
+            terminal = true;
             es.close();
             state.activeEventSource = null;
             els.progressBadge.dataset.phase = "error";
-            els.progressSpinner.hidden = true;
-            els.progressBadgeText.textContent = "Download failed";
+            els.progressBadgeText.textContent = "error";
             els.cancelDownloadBtn.hidden = true;
-            finishDownloadState();
-            showError(
-              "Download failed",
-              payload.message || "An error occurred during download.",
-              startDownload
-            );
-          } else if (status === "cancelled") {
-            receivedTerminalEvent = true;
+            finishDownload();
+            showError("download failed", data.message || "Download error.", startDownload);
+          } else if (data.status === "cancelled") {
+            terminal = true;
             es.close();
             state.activeEventSource = null;
-            finishDownloadState();
+            finishDownload();
             els.progressCard.hidden = true;
           }
         };
 
         es.onerror = () => {
-          if (receivedTerminalEvent) return;
+          if (terminal) return;
           es.close();
           state.activeEventSource = null;
           els.progressBadge.dataset.phase = "error";
-          els.progressSpinner.hidden = true;
-          els.progressBadgeText.textContent = "Connection interrupted";
+          els.progressBadgeText.textContent = "disconnected";
           els.cancelDownloadBtn.hidden = true;
-          finishDownloadState();
+          finishDownload();
           showError(
-            "Download stream disconnected",
-            "Lost connection to the local backend while downloading. Make sure server.py is running.",
+            "stream disconnected",
+            "Lost connection to local server.py during download.",
             startDownload
           );
         };
       }
 
-      function setProgressBar(percent) {
-        const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
-        els.progressFill.style.transform = `scaleX(${clamped / 100})`;
-        els.progressPct.textContent = `${clamped.toFixed(1)}%`;
-        els.progressTrack.setAttribute("aria-valuenow", String(Math.round(clamped)));
-      }
-
-      function finishDownloadState() {
+      function finishDownload() {
         state.isDownloading = false;
-        updateDownloadCta();
+        updateCta();
       }
 
       /* -------------------------------------------------------------------
-         Session History & File Actions
+         Session Downloads Log & File Actions
          ------------------------------------------------------------------- */
-      function addHistoryItem(item) {
+      function addHistory(item) {
         state.history.unshift({
           ...item,
           completedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
@@ -2805,47 +2262,42 @@
           return;
         }
 
-        const fragment = document.createDocumentFragment();
+        const frag = document.createDocumentFragment();
         state.history.forEach((item) => {
           const li = document.createElement("li");
-          li.className = "history-item";
+          li.className = "history-row";
 
           const left = document.createElement("div");
           left.className = "history-left";
 
-          const iconWrap = document.createElement("div");
-          iconWrap.className = `history-type-icon ${item.format_type === "audio" ? "audio" : "video"}`;
-          iconWrap.setAttribute("aria-hidden", "true");
-          iconWrap.innerHTML =
-            item.format_type === "audio"
-              ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>'
-              : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="14" x="3" y="5" rx="2"/><path d="m10 9 5 3-5 3V9Z"/></svg>';
+          const ext = (item.filename || "").split(".").pop()?.toUpperCase() || (item.format_type === "audio" ? "MP3" : "MP4");
+          const tag = document.createElement("span");
+          tag.className = `ext-tag ${item.format_type === "audio" ? "audio" : ""}`;
+          tag.textContent = ext;
 
-          const info = document.createElement("div");
-          info.className = "history-info";
+          const meta = document.createElement("div");
+          meta.className = "history-meta";
 
-          const name = document.createElement("div");
-          name.className = "history-filename";
-          name.textContent = item.filename || item.title || "Downloaded file";
+          const name = document.createElement("span");
+          name.className = "history-name";
+          name.textContent = item.filename || item.title || "download";
           name.title = item.filepath || item.filename || "";
 
-          const sub = document.createElement("div");
+          const sub = document.createElement("span");
           sub.className = "history-sub";
-          const parts = [item.quality, item.size_formatted, item.completedAt].filter(Boolean);
-          sub.textContent = parts.join(" · ");
+          sub.textContent = [item.quality, item.size_formatted, item.completedAt].filter(Boolean).join(" · ");
 
-          info.append(name, sub);
-          left.append(iconWrap, info);
+          meta.append(name, sub);
+          left.append(tag, meta);
 
           const actions = document.createElement("div");
           actions.className = "history-actions";
 
-          const folderBtn = document.createElement("button");
-          folderBtn.type = "button";
-          folderBtn.className = "soft-btn";
-          folderBtn.innerHTML =
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Show in Folder';
-          folderBtn.addEventListener("click", () =>
+          const revealBtn = document.createElement("button");
+          revealBtn.type = "button";
+          revealBtn.className = "btn btn-sm";
+          revealBtn.textContent = "Show in Folder";
+          revealBtn.addEventListener("click", () =>
             openFolder({
               filepath: item.filepath,
               filename: item.filename,
@@ -2853,24 +2305,19 @@
             })
           );
 
-          const dlLink = document.createElement("a");
-          dlLink.className = "soft-btn action-link";
-          const fileUrl =
-            item.download_url ||
-            `/api/file/${encodeURIComponent(item.filename || "")}`;
-          dlLink.href = item.save_dir
-            ? `${fileUrl}?save_dir=${encodeURIComponent(item.save_dir)}`
-            : fileUrl;
-          dlLink.setAttribute("download", item.filename || "");
-          dlLink.innerHTML =
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>Download File';
+          const saveLink = document.createElement("a");
+          saveLink.className = "btn btn-sm";
+          const url = item.download_url || `/api/file/${encodeURIComponent(item.filename || "")}`;
+          saveLink.href = item.save_dir ? `${url}?save_dir=${encodeURIComponent(item.save_dir)}` : url;
+          saveLink.setAttribute("download", item.filename || "");
+          saveLink.textContent = "Download File";
 
-          actions.append(folderBtn, dlLink);
+          actions.append(revealBtn, saveLink);
           li.append(left, actions);
-          fragment.appendChild(li);
+          frag.appendChild(li);
         });
 
-        els.historyList.replaceChildren(fragment);
+        els.historyList.replaceChildren(frag);
       }
 
       els.clearHistoryBtn.addEventListener("click", () => {
@@ -2886,20 +2333,58 @@
             body: JSON.stringify(payload),
           });
           const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            throw new Error(data.detail || "Could not open folder.");
-          }
-          showToast("Opened in file explorer");
+          if (!res.ok) throw new Error(data.detail || "Could not open folder.");
+          showToast("opened in file explorer");
         } catch (err) {
-          showToast(err instanceof Error ? err.message : "Could not open folder");
+          showToast(err instanceof Error ? err.message : "could not open folder");
         }
       }
+
+      /* -------------------------------------------------------------------
+         Developer Keyboard Shortcuts (when not typing in inputs)
+         ------------------------------------------------------------------- */
+      document.addEventListener("keydown", (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const tag = document.activeElement?.tagName;
+        const inInput = tag === "INPUT" || tag === "TEXTAREA";
+
+        if (e.key === "Escape") {
+          if (inInput) document.activeElement.blur();
+          else if (!els.errorAlert.hidden) hideError();
+          return;
+        }
+        if (inInput) return;
+
+        if (e.key === "/") {
+          e.preventDefault();
+          els.urlInput.focus();
+          els.urlInput.select();
+          return;
+        }
+
+        if (!state.videoInfo || els.previewCard.hidden) return;
+
+        if (e.key === "v" || e.key === "V") {
+          setFormatType("video");
+        } else if (e.key === "a" || e.key === "A") {
+          setFormatType("audio");
+        } else if (e.key === "d" || e.key === "D") {
+          if (!state.isDownloading) startDownload();
+        } else if (e.key >= "1" && e.key <= "9") {
+          const idx = Number(e.key) - 1;
+          const presets = getPresets();
+          if (presets[idx]) {
+            state.selectedPresetId = presets[idx].id;
+            renderQualityRows();
+          }
+        }
+      });
 
       /* -------------------------------------------------------------------
          Bootstrap
          ------------------------------------------------------------------- */
       applyStoredScheme();
-      syncClearButton();
+      syncClearBtn();
       checkHealth(false);
     })();
   </script>
