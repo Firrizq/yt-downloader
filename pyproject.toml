@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ytdl-f"
-version = "1.0.1"
+version = "1.0.2"
 description = "Fast local YouTube video & audio downloader CLI (+ optional web UI) powered by yt-dlp and FFmpeg"
 readme = "README.md"
 requires-python = ">=3.10"

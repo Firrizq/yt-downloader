@@ -1256,6 +1256,110 @@
     }
 
     /* =====================================================================
+       9b. Inline Media Player Pane (Watch While Downloading / Local Preview)
+       ===================================================================== */
+    .thumb-play-btn {
+      position: absolute;
+      inset: 0;
+      border: none;
+      padding: 0;
+      background: transparent;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-start;
+      cursor: pointer;
+    }
+
+    .thumb-play-pill {
+      margin: 5px;
+      padding: 2px 7px;
+      border-radius: var(--r-xs);
+      background: rgba(9, 9, 11, 0.86);
+      border: 1px solid rgba(250, 250, 250, 0.22);
+      color: #fafafa;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      transition: background-color 120ms ease-out, border-color 120ms ease-out;
+    }
+
+    .thumb-play-btn:hover .thumb-play-pill,
+    .thumb-play-btn:focus-visible .thumb-play-pill {
+      background: #fafafa;
+      color: #09090b;
+      border-color: #fafafa;
+    }
+
+    .meta-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .player-head-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .player-head-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-transform: none;
+      letter-spacing: 0;
+      font-weight: 500;
+      color: var(--fg);
+    }
+
+    .player-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .player-head-actions a { text-decoration: none; }
+
+    .player-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000000;
+    }
+
+    .player-stage.is-audio {
+      aspect-ratio: auto;
+      padding: 18px 16px;
+      background: var(--surface);
+    }
+
+    .player-stage iframe,
+    .player-stage video {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #000000;
+    }
+
+    .player-stage audio {
+      width: 100%;
+      display: block;
+    }
+
+    .progress-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* =====================================================================
        12. Responsive & Reduced Motion
        ===================================================================== */
     @media (max-width: 680px) {
@@ -1443,6 +1547,9 @@
       <div class="video-header">
         <div class="thumb-frame">
           <img id="videoThumb" src="" alt="Video thumbnail" referrerpolicy="no-referrer">
+          <button type="button" id="thumbWatchBtn" class="thumb-play-btn" title="Watch video in inline player (w)" hidden>
+            <span class="thumb-play-pill">▶ watch</span>
+          </button>
           <span id="videoDuration" class="duration-tag">00:00:00</span>
         </div>
         <div class="video-meta">
@@ -1453,6 +1560,12 @@
             <span id="videoViewsChip" hidden></span>
             <span class="meta-sep">·</span>
             <span id="videoSourceChip">YouTube</span>
+          </div>
+          <div class="meta-actions">
+            <button type="button" id="watchPreviewBtn" class="btn btn-sm" hidden>
+              <span id="watchPreviewLabel">▶ watch</span>
+              <kbd>w</kbd>
+            </button>
           </div>
         </div>
       </div>
@@ -1486,7 +1599,12 @@
     <section id="progressCard" class="pane" hidden aria-live="polite" aria-label="Download progress">
       <div class="pane-head">
         <span>transfer</span>
-        <span id="progressQualityTag"></span>
+        <div class="progress-head-actions">
+          <span id="progressQualityTag"></span>
+          <button type="button" id="watchWhileDownloadingBtn" class="btn btn-sm" hidden>
+            ▶ watch while downloading <kbd>w</kbd>
+          </button>
+        </div>
       </div>
       <div class="progress-body">
         <div class="progress-top">
@@ -1520,6 +1638,23 @@
       </div>
     </section>
 
+    <!-- Inline Media Player (Watch While Downloading & Local Playback) -->
+    <section id="playerPane" class="pane" hidden aria-label="Inline media player">
+      <div class="pane-head">
+        <div class="player-head-left">
+          <span id="playerModeTag">player</span>
+          <span id="playerTitle" class="player-head-title"></span>
+        </div>
+        <div class="player-head-actions">
+          <a id="playerExternalLink" class="btn btn-sm" href="#" target="_blank" rel="noopener noreferrer" hidden>
+            open source ↗
+          </a>
+          <button type="button" id="closePlayerBtn" class="btn btn-sm">close</button>
+        </div>
+      </div>
+      <div id="playerStage" class="player-stage"></div>
+    </section>
+
     <!-- Session Downloads Log -->
     <section class="pane" aria-label="Completed downloads this session">
       <div class="pane-head">
@@ -1540,6 +1675,7 @@
       <span class="keybar-item"><kbd>v</kbd><kbd>a</kbd> mode</span>
       <span class="keybar-item"><kbd>1</kbd>–<kbd>6</kbd> quality</span>
       <span class="keybar-item"><kbd>d</kbd> download</span>
+      <span class="keybar-item"><kbd>w</kbd> watch</span>
     </div>
     <span>local only · zero telemetry</span>
   </footer>
@@ -1563,6 +1699,7 @@
         isDownloading: false,
         activeEventSource: null,
         lastRetryAction: null,
+        playerKey: null,
         history: [],
       };
 
@@ -1596,6 +1733,9 @@
         skeletonCard: $("skeletonCard"),
         previewCard: $("previewCard"),
         videoThumb: $("videoThumb"),
+        thumbWatchBtn: $("thumbWatchBtn"),
+        watchPreviewBtn: $("watchPreviewBtn"),
+        watchPreviewLabel: $("watchPreviewLabel"),
         videoDuration: $("videoDuration"),
         videoTitle: $("videoTitle"),
         videoChannel: $("videoChannel"),
@@ -1614,12 +1754,19 @@
         progressBadge: $("progressBadge"),
         progressBadgeText: $("progressBadgeText"),
         progressQualityTag: $("progressQualityTag"),
+        watchWhileDownloadingBtn: $("watchWhileDownloadingBtn"),
         cancelDownloadBtn: $("cancelDownloadBtn"),
         progressTrack: $("progressTrack"),
         progressFill: $("progressFill"),
         tuiBarText: $("tuiBarText"),
         progressSpeed: $("progressSpeed"),
         progressEta: $("progressEta"),
+        playerPane: $("playerPane"),
+        playerModeTag: $("playerModeTag"),
+        playerTitle: $("playerTitle"),
+        playerExternalLink: $("playerExternalLink"),
+        closePlayerBtn: $("closePlayerBtn"),
+        playerStage: $("playerStage"),
         historyCount: $("historyCount"),
         clearHistoryBtn: $("clearHistoryBtn"),
         historyEmpty: $("historyEmpty"),
@@ -1980,8 +2127,116 @@
         els.videoThumb.alt = `Thumbnail for ${info.title || "video"}`;
 
         renderQualityRows();
+        syncWatchButtons();
         els.previewCard.hidden = false;
       }
+
+      /* -------------------------------------------------------------------
+         Inline Media Player (YouTube Watch While Downloading + Local Files)
+         ------------------------------------------------------------------- */
+      function getEmbeddableYouTubeId(info) {
+        if (!info) return null;
+        const ext = String(info.extractor || "").toLowerCase();
+        const url = String(info.webpage_url || "");
+        const isYt = ext.includes("youtube") || /youtu(\.be|be\.com)/i.test(url);
+        if (!isYt) return null;
+        const id = String(info.id || "").trim();
+        return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+      }
+
+      function syncWatchButtons() {
+        const ytId = getEmbeddableYouTubeId(state.videoInfo);
+        const canWatch = Boolean(ytId);
+        const isPlayingCurrent = canWatch && state.playerKey === `yt:${ytId}` && !els.playerPane.hidden;
+
+        els.thumbWatchBtn.hidden = !canWatch;
+        els.watchPreviewBtn.hidden = !canWatch;
+        els.watchPreviewLabel.textContent = isPlayingCurrent ? "■ hide player" : "▶ watch";
+        els.watchWhileDownloadingBtn.hidden = !canWatch || isPlayingCurrent;
+      }
+
+      function closePlayer() {
+        els.playerStage.replaceChildren();
+        els.playerStage.classList.remove("is-audio");
+        els.playerPane.hidden = true;
+        state.playerKey = null;
+        syncWatchButtons();
+      }
+
+      function openYouTubePlayer(info) {
+        const ytId = getEmbeddableYouTubeId(info);
+        if (!ytId) {
+          showToast("inline stream only available for youtube links");
+          return;
+        }
+        const key = `yt:${ytId}`;
+        if (state.playerKey === key && !els.playerPane.hidden) {
+          els.playerPane.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          return;
+        }
+
+        const iframe = document.createElement("iframe");
+        iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?autoplay=1&rel=0`;
+        iframe.title = info.title || "YouTube video player";
+        iframe.allow =
+          "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+        iframe.allowFullscreen = true;
+        iframe.referrerPolicy = "strict-origin-when-cross-origin";
+
+        els.playerModeTag.textContent = "stream";
+        els.playerTitle.textContent = info.title || "YouTube video";
+        if (info.webpage_url) {
+          els.playerExternalLink.href = info.webpage_url;
+          els.playerExternalLink.hidden = false;
+        } else {
+          els.playerExternalLink.hidden = true;
+        }
+
+        els.playerStage.classList.remove("is-audio");
+        els.playerStage.replaceChildren(iframe);
+        els.playerPane.hidden = false;
+        state.playerKey = key;
+        syncWatchButtons();
+        els.playerPane.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      function openLocalPlayer(item) {
+        const baseUrl = item.download_url || `/api/file/${encodeURIComponent(item.filename || "")}`;
+        const src = item.save_dir ? `${baseUrl}?save_dir=${encodeURIComponent(item.save_dir)}` : baseUrl;
+        const isAudio = item.format_type === "audio" || /\.(mp3|m4a|wav|ogg|flac)$/i.test(item.filename || "");
+
+        const media = document.createElement(isAudio ? "audio" : "video");
+        media.src = src;
+        media.controls = true;
+        media.autoplay = true;
+        media.preload = "metadata";
+
+        els.playerModeTag.textContent = isAudio ? "local audio" : "local video";
+        els.playerTitle.textContent = item.filename || item.title || "Downloaded media";
+        els.playerExternalLink.hidden = true;
+
+        els.playerStage.classList.toggle("is-audio", isAudio);
+        els.playerStage.replaceChildren(media);
+        els.playerPane.hidden = false;
+        state.playerKey = `local:${src}`;
+        syncWatchButtons();
+        els.playerPane.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      function toggleCurrentYouTubePlayer() {
+        const ytId = getEmbeddableYouTubeId(state.videoInfo);
+        if (!ytId) return;
+        if (state.playerKey === `yt:${ytId}` && !els.playerPane.hidden) {
+          closePlayer();
+        } else {
+          openYouTubePlayer(state.videoInfo);
+        }
+      }
+
+      els.thumbWatchBtn.addEventListener("click", () => openYouTubePlayer(state.videoInfo));
+      els.watchPreviewBtn.addEventListener("click", toggleCurrentYouTubePlayer);
+      els.watchWhileDownloadingBtn.addEventListener("click", () => openYouTubePlayer(state.videoInfo));
+      els.closePlayerBtn.addEventListener("click", closePlayer);
 
       function setFormatType(type) {
         state.formatType = type;
@@ -2162,6 +2417,7 @@
         els.progressEta.textContent = "eta: --:--";
         els.cancelDownloadBtn.hidden = false;
         els.progressCard.hidden = false;
+        syncWatchButtons();
         els.progressCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
 
         const es = new EventSource(`/api/download?${params.toString()}`);
@@ -2293,6 +2549,12 @@
           const actions = document.createElement("div");
           actions.className = "history-actions";
 
+          const playBtn = document.createElement("button");
+          playBtn.type = "button";
+          playBtn.className = "btn btn-sm";
+          playBtn.textContent = "Play";
+          playBtn.addEventListener("click", () => openLocalPlayer(item));
+
           const revealBtn = document.createElement("button");
           revealBtn.type = "button";
           revealBtn.className = "btn btn-sm";
@@ -2312,7 +2574,7 @@
           saveLink.setAttribute("download", item.filename || "");
           saveLink.textContent = "Download File";
 
-          actions.append(revealBtn, saveLink);
+          actions.append(playBtn, revealBtn, saveLink);
           li.append(left, actions);
           frag.appendChild(li);
         });
@@ -2370,6 +2632,8 @@
           setFormatType("audio");
         } else if (e.key === "d" || e.key === "D") {
           if (!state.isDownloading) startDownload();
+        } else if (e.key === "w" || e.key === "W") {
+          toggleCurrentYouTubePlayer();
         } else if (e.key >= "1" && e.key <= "9") {
           const idx = Number(e.key) - 1;
           const presets = getPresets();
