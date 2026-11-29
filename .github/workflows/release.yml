@@ -109,23 +109,7 @@ jobs:
           SHA_X64=$(grep "macos-x64.tar.gz" SHA256SUMS.txt | awk '{print $1}')
           SHA_LINUX=$(grep "linux-x64.tar.gz" SHA256SUMS.txt | awk '{print $1}')
 
-          cat <<EOF > ../release_notes.md
-          ## ytdl-f ${TAG}
-
-          ### Install via Homebrew (macOS & Linux)
-          \`\`\`bash
-          brew install Firrizq/tap/ytdl-f
-          \`\`\`
-
-          ### SHA-256 Checksums
-          \`\`\`text
-          $(cat SHA256SUMS.txt)
-          \`\`\`
-
-          <details>
-          <summary>Copy-paste <code>Formula/ytdl-f.rb</code> for <code>Firrizq/homebrew-tap</code></summary>
-
-          \`\`\`ruby
+          cat <<EOF > ../ytdl-f.rb
           class YtdlF < Formula
             desc "Fast local YouTube video & audio downloader CLI"
             homepage "https://github.com/Firrizq/yt-downloader"
@@ -157,6 +141,26 @@ jobs:
               assert_match "ytdl-f", shell_output("#{bin}/ytdl-f --version")
             end
           end
+          EOF
+
+          cat <<EOF > ../release_notes.md
+          ## ytdl-f ${TAG}
+
+          ### Install via Homebrew (macOS & Linux)
+          \`\`\`bash
+          brew install Firrizq/tap/ytdl-f
+          \`\`\`
+
+          ### SHA-256 Checksums
+          \`\`\`text
+          $(cat SHA256SUMS.txt)
+          \`\`\`
+
+          <details>
+          <summary>Copy-paste <code>Formula/ytdl-f.rb</code> for <code>Firrizq/homebrew-tap</code></summary>
+
+          \`\`\`ruby
+          $(cat ../ytdl-f.rb)
           \`\`\`
           </details>
           EOF
@@ -173,3 +177,26 @@ jobs:
           else
             gh release create "${TAG}" release-files/* --repo "${REPO}" --title "ytdl-f ${TAG}" --notes-file release_notes.md
           fi
+
+      - name: Auto-update Firrizq/homebrew-tap
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "${TAP_TOKEN}" ]; then
+            echo "HOMEBREW_TAP_TOKEN secret is not set — skipping automatic homebrew-tap update."
+            exit 0
+          fi
+          TAG="${GITHUB_REF_NAME}"
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/Firrizq/homebrew-tap.git" tap-repo
+          mkdir -p tap-repo/Formula
+          cp ytdl-f.rb tap-repo/Formula/ytdl-f.rb
+          cd tap-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet Formula/ytdl-f.rb && [ -z "$(git ls-files --others --exclude-standard Formula/ytdl-f.rb)" ]; then
+            echo "Formula/ytdl-f.rb is already up to date for ${TAG}."
+            exit 0
+          fi
+          git add Formula/ytdl-f.rb
+          git commit -m "chore: update ytdl-f to ${TAG}"
+          git push origin HEAD:main
