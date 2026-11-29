@@ -428,7 +428,7 @@ def cmd_download(args: argparse.Namespace) -> int:
 def cmd_ui(args: argparse.Namespace) -> int:
     ensure_first_run_setup(skip_prompt=True)
     try:
-        from ytdl_f.server import run_server
+        from ytdl_f.server import PortBindError, find_available_port, run_server
     except ImportError as exc:
         print(
             f"{err_text('error:')} Web UI requires fastapi and uvicorn ({exc}).",
@@ -436,11 +436,38 @@ def cmd_ui(args: argparse.Namespace) -> int:
         )
         return 1
 
+    env_port_raw = os.environ.get("YTDL_PORT", "").strip()
+    if args.port is not None:
+        preferred_port = args.port
+        allow_fallback = False
+    elif env_port_raw.isdigit():
+        preferred_port = int(env_port_raw)
+        allow_fallback = False
+    else:
+        preferred_port = 8000
+        allow_fallback = True
+
+    try:
+        actual_port, fell_back = find_available_port(
+            host=args.host,
+            preferred_port=preferred_port,
+            allow_fallback=allow_fallback,
+        )
+    except PortBindError as exc:
+        print(f"{err_text('error:')} {exc}", file=sys.stderr)
+        return 1
+
+    if fell_back:
+        print(
+            f"\n  {warn_text('note:')} Port {preferred_port} is already in use — "
+            f"using port {bold(str(actual_port))} instead."
+        )
+
     if args.open_browser:
-        url = f"http://{args.host}:{args.port}"
+        url = f"http://{args.host}:{actual_port}"
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
 
-    run_server(host=args.host, port=args.port)
+    run_server(host=args.host, port=actual_port)
     return 0
 
 
@@ -505,7 +532,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_ui = sub.add_parser("ui", help="Launch the local monochrome web interface on localhost")
     p_ui.add_argument("--host", default=os.environ.get("YTDL_HOST", "127.0.0.1"), help="Bind host (default: 127.0.0.1)")
-    p_ui.add_argument("--port", type=int, default=int(os.environ.get("YTDL_PORT", "8000")), help="Port (default: 8000)")
+    p_ui.add_argument("--port", type=int, default=None, help="Port (default: 8000, auto-switches if busy)")
     p_ui.add_argument("--open", dest="open_browser", action="store_true", help="Open web UI in default browser")
     p_ui.set_defaults(func=cmd_ui)
 

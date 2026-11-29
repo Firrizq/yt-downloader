@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import ipaddress
 import json
 import mimetypes
@@ -304,6 +305,83 @@ async def api_open_folder(payload: OpenFolderRequest) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail=f"Could not open file manager: {exc}") from exc
 
     return {"ok": True, "opened": opened_path}
+
+
+class PortBindError(RuntimeError):
+    """Raised when the requested host/port cannot be bound cleanly."""
+
+
+def _can_bind(host: str, port: int) -> tuple[bool, OSError | None]:
+    """Probe whether (host, port) can be bound without conflicting with an active listener."""
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        return False, exc
+
+    af, socktype, proto, _, sockaddr = infos[0]
+    with socket.socket(af, socktype, proto) as sock:
+        try:
+            sock.bind(sockaddr)
+            return True, None
+        except OSError as exc:
+            return False, exc
+
+
+def _pick_ephemeral_port(host: str) -> int | None:
+    try:
+        infos = socket.getaddrinfo(host, 0, type=socket.SOCK_STREAM)
+        af, socktype, proto, _, sockaddr = infos[0]
+        with socket.socket(af, socktype, proto) as sock:
+            sock.bind(sockaddr)
+            return int(sock.getsockname()[1])
+    except OSError:
+        return None
+
+
+def find_available_port(
+    host: str,
+    preferred_port: int,
+    allow_fallback: bool = True,
+    max_tries: int = 20,
+) -> tuple[int, bool]:
+    """Return (port, fell_back) or raise PortBindError with an actionable message."""
+    if not (1 <= preferred_port <= 65535):
+        raise PortBindError(f"Invalid port {preferred_port}. Port must be between 1 and 65535.")
+
+    ok, err = _can_bind(host, preferred_port)
+    if ok:
+        return preferred_port, False
+
+    in_use_errnos = {errno.EADDRINUSE, 48, 98, 10048}
+    perm_errnos = {errno.EACCES, 13, 10013}
+    err_no = getattr(err, "errno", None)
+
+    if err_no in perm_errnos:
+        raise PortBindError(
+            f"Permission denied binding to {host}:{preferred_port}. "
+            "Try a port above 1024 (e.g. `ytdl-f ui --port 8000`)."
+        )
+
+    if err_no not in in_use_errnos:
+        raise PortBindError(f"Cannot bind to {host}:{preferred_port} ({err}).")
+
+    # Find the next available port either for automatic fallback or as a suggestion
+    candidate: int | None = None
+    for offset in range(1, max_tries + 1):
+        p = preferred_port + offset
+        if p > 65535:
+            break
+        if _can_bind(host, p)[0]:
+            candidate = p
+            break
+    if candidate is None:
+        candidate = _pick_ephemeral_port(host)
+
+    if allow_fallback and candidate is not None:
+        return candidate, True
+
+    hint = f"Try another port: ytdl-f ui --port {candidate}" if candidate else "Close the app using that port or choose another with --port."
+    raise PortBindError(f"Port {preferred_port} is already in use on {host}. {hint}")
 
 
 def run_server(host: str = "127.0.0.1", port: int = 8000) -> None:
