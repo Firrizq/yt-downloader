@@ -659,6 +659,82 @@
       color: var(--fg);
     }
 
+    .cookies-select {
+      height: 26px;
+      padding: 0 7px;
+      border-radius: var(--r-xs);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg-muted);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+
+    .cookies-select:hover {
+      border-color: var(--border-strong);
+      color: var(--fg);
+    }
+
+    .clip-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--fg-subtle);
+    }
+
+    .clip-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 25px;
+      padding: 0 9px;
+      border-radius: var(--r-xs);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg-muted);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+    }
+
+    .clip-chip:hover:not([aria-pressed="true"]) {
+      color: var(--fg);
+      border-color: var(--border-strong);
+    }
+
+    .clip-chip[aria-pressed="true"] {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border-color: var(--inv-bg);
+    }
+
+    .gif-badge {
+      padding: 1px 6px;
+      border-radius: var(--r-xs);
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+
+    .empty-presets {
+      padding: 16px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--fg-subtle);
+      text-align: center;
+    }
+
     /* Inline Error Bar */
     .error-bar {
       display: flex;
@@ -1348,6 +1424,14 @@
       background: #000000;
     }
 
+    .player-stage img.gif-preview {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #000000;
+    }
+
     .player-stage audio {
       width: 100%;
       display: block;
@@ -1476,10 +1560,10 @@
           id="urlInput"
           class="cmd-input"
           type="url"
-          placeholder="paste youtube link (watch, shorts, youtu.be)..."
+          placeholder="paste youtube or x/twitter link (watch, shorts, x.com, fxtwitter)..."
           autocomplete="off"
           spellcheck="false"
-          aria-label="YouTube video URL"
+          aria-label="YouTube or X/Twitter video URL"
         >
         <div class="cmd-actions">
           <button type="button" id="pasteBtn" class="btn" title="Paste URL from clipboard">Paste</button>
@@ -1502,6 +1586,17 @@
           placeholder="~/Downloads"
           aria-label="Download destination folder path"
         >
+        <label class="path-label" for="cookiesSelect">cookies:</label>
+        <select id="cookiesSelect" class="cookies-select" title="Optional browser cookies for NSFW / age-restricted X &amp; YouTube posts">
+          <option value="">off</option>
+          <option value="chrome">chrome</option>
+          <option value="edge">edge</option>
+          <option value="firefox">firefox</option>
+          <option value="brave">brave</option>
+          <option value="safari">safari</option>
+          <option value="opera">opera</option>
+          <option value="vivaldi">vivaldi</option>
+        </select>
         <button type="button" id="resetSaveDirBtn" class="btn btn-sm" title="Reset to default Downloads folder">default</button>
         <button type="button" id="openSaveDirBtn" class="btn btn-sm" title="Open destination folder">open</button>
       </div>
@@ -1560,6 +1655,7 @@
             <span id="videoViewsChip" hidden></span>
             <span class="meta-sep">·</span>
             <span id="videoSourceChip">YouTube</span>
+            <span id="videoGifBadge" class="gif-badge" hidden>GIF · silent</span>
           </div>
           <div class="meta-actions">
             <button type="button" id="watchPreviewBtn" class="btn btn-sm" hidden>
@@ -1569,6 +1665,8 @@
           </div>
         </div>
       </div>
+
+      <div id="clipBar" class="clip-bar" hidden aria-label="Select video clip from post"></div>
 
       <div class="mode-bar">
         <div class="tab-group" role="tablist" aria-label="Download format type">
@@ -1687,12 +1785,14 @@
       "use strict";
 
       const STORAGE_SAVE_DIR = "ytdl_save_dir";
+      const STORAGE_COOKIES = "ytdl_cookies_browser";
       const STORAGE_SCHEME = "color-scheme";
 
       const state = {
         health: null,
         defaultSaveDir: "",
         videoInfo: null,
+        activeClipIdx: 0,
         formatType: "video",
         selectedPresetId: null,
         isFetching: false,
@@ -1710,6 +1810,7 @@
         statusPillText: $("statusPillText"),
         themeToggle: $("themeToggle"),
         saveDirInput: $("saveDirInput"),
+        cookiesSelect: $("cookiesSelect"),
         resetSaveDirBtn: $("resetSaveDirBtn"),
         openSaveDirBtn: $("openSaveDirBtn"),
         depBanner: $("depBanner"),
@@ -1742,6 +1843,8 @@
         videoViewsSep: $("videoViewsSep"),
         videoViewsChip: $("videoViewsChip"),
         videoSourceChip: $("videoSourceChip"),
+        videoGifBadge: $("videoGifBadge"),
+        clipBar: $("clipBar"),
         tabVideo: $("tabVideo"),
         tabAudio: $("tabAudio"),
         formatHint: $("formatHint"),
@@ -1864,11 +1967,28 @@
       /* -------------------------------------------------------------------
          Save Directory Persistence
          ------------------------------------------------------------------- */
-      function initSaveDir(defaultDir) {
+      function initSaveDir(defaultDir, defaultCookies) {
         state.defaultSaveDir = defaultDir || "";
         els.saveDirInput.value = storageGet(STORAGE_SAVE_DIR) || state.defaultSaveDir;
         els.saveDirInput.placeholder = state.defaultSaveDir || "~/Downloads";
+        const storedCookies = storageGet(STORAGE_COOKIES);
+        els.cookiesSelect.value = storedCookies !== null ? storedCookies : (defaultCookies || "");
       }
+
+      function getSelectedCookiesBrowser() {
+        return (els.cookiesSelect.value || "").trim() || null;
+      }
+
+      els.cookiesSelect.addEventListener("change", () => {
+        const val = els.cookiesSelect.value.trim();
+        if (val) {
+          storageSet(STORAGE_COOKIES, val);
+          showToast(`cookies: ${val}`);
+        } else {
+          storageSet(STORAGE_COOKIES, "");
+          showToast("cookies: off");
+        }
+      });
 
       els.saveDirInput.addEventListener("input", () => {
         const v = els.saveDirInput.value.trim();
@@ -1901,7 +2021,7 @@
           state.health = data;
 
           if (!els.saveDirInput.value.trim() || !state.defaultSaveDir) {
-            initSaveDir(data.default_save_dir);
+            initSaveDir(data.default_save_dir, data.default_cookies_browser);
           } else {
             state.defaultSaveDir = data.default_save_dir || state.defaultSaveDir;
           }
@@ -2081,11 +2201,13 @@
           const res = await fetch("/api/info", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ url }),
+            body: JSON.stringify({ url, cookies_browser: getSelectedCookiesBrowser() }),
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
           state.videoInfo = data;
+          state.activeClipIdx = 0;
+          state.selectedPresetId = null;
           renderPreview(data);
         } catch (err) {
           showError(
@@ -2102,37 +2224,92 @@
       }
 
       /* -------------------------------------------------------------------
-         Stream Inspector & Quality Table
+         Stream Inspector, Multi-Clip Switcher & Quality Table
          ------------------------------------------------------------------- */
-      function renderPreview(info) {
-        els.videoTitle.textContent = info.title || "Untitled Video";
-        els.videoTitle.title = info.title || "";
-        els.videoChannel.textContent = info.channel || "Unknown Channel";
-        els.videoDuration.textContent = info.duration_formatted || "00:00:00";
-        els.videoSourceChip.textContent = info.extractor || "YouTube";
+      function getActiveClip() {
+        if (!state.videoInfo) return null;
+        const clips = state.videoInfo.clips;
+        if (Array.isArray(clips) && clips.length > 0) {
+          return clips[state.activeClipIdx] || clips[0];
+        }
+        return state.videoInfo;
+      }
 
-        const views = formatViews(info.view_count);
-        els.videoViewsChip.textContent = views;
-        els.videoViewsChip.hidden = !views;
-        els.videoViewsSep.hidden = !views;
+      function renderClipBar() {
+        const info = state.videoInfo;
+        const clips = info?.clips || [];
+        if (!info || !info.is_multi_clip || clips.length <= 1) {
+          els.clipBar.hidden = true;
+          els.clipBar.replaceChildren();
+          return;
+        }
+
+        const label = document.createElement("span");
+        label.textContent = `clips (${clips.length}):`;
+        const frag = document.createDocumentFragment();
+        frag.appendChild(label);
+
+        clips.forEach((clip, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "clip-chip";
+          btn.setAttribute("aria-pressed", String(idx === state.activeClipIdx));
+          btn.textContent = `clip ${idx + 1} · ${clip.duration_formatted || "00:00:00"}`;
+          btn.addEventListener("click", () => {
+            if (state.activeClipIdx === idx) return;
+            state.activeClipIdx = idx;
+            state.selectedPresetId = null;
+            renderPreview(state.videoInfo);
+          });
+          frag.appendChild(btn);
+        });
+
+        els.clipBar.replaceChildren(frag);
+        els.clipBar.hidden = false;
+      }
+
+      function renderPreview(info) {
+        const clip = getActiveClip() || info;
+        els.videoTitle.textContent = clip.title || info.title || "Untitled Video";
+        els.videoTitle.title = clip.title || info.title || "";
+        els.videoChannel.textContent = clip.channel || info.channel || "Unknown Channel";
+        els.videoDuration.textContent = clip.duration_formatted || "00:00:00";
+        els.videoSourceChip.textContent = clip.extractor || info.extractor || "YouTube";
+        els.videoGifBadge.hidden = !clip.is_gif;
+
+        const views = formatViews(clip.view_count);
+        const likes =
+          !views && typeof clip.like_count === "number" && clip.like_count > 0
+            ? `${clip.like_count >= 1e3 ? (clip.like_count / 1e3).toFixed(1) + "K" : clip.like_count} likes`
+            : "";
+        const metricText = views || likes;
+        els.videoViewsChip.textContent = metricText;
+        els.videoViewsChip.hidden = !metricText;
+        els.videoViewsSep.hidden = !metricText;
 
         els.videoThumb.onerror = () => {
-          if (info.thumbnail_proxy && !els.videoThumb.dataset.usedProxy) {
+          if (clip.thumbnail_proxy && !els.videoThumb.dataset.usedProxy) {
             els.videoThumb.dataset.usedProxy = "1";
-            els.videoThumb.src = info.thumbnail_proxy;
+            els.videoThumb.src = clip.thumbnail_proxy;
           }
         };
         delete els.videoThumb.dataset.usedProxy;
-        els.videoThumb.src = info.thumbnail || info.thumbnail_proxy || "";
-        els.videoThumb.alt = `Thumbnail for ${info.title || "video"}`;
+        els.videoThumb.src = clip.thumbnail || clip.thumbnail_proxy || "";
+        els.videoThumb.alt = `Thumbnail for ${clip.title || "video"}`;
 
+        if (clip.has_audio === false && state.formatType === "audio") {
+          setFormatType("video");
+        }
+        els.tabAudio.disabled = clip.has_audio === false;
+
+        renderClipBar();
         renderQualityRows();
         syncWatchButtons();
         els.previewCard.hidden = false;
       }
 
       /* -------------------------------------------------------------------
-         Inline Media Player (YouTube Watch While Downloading + Local Files)
+         Inline Media Player (YouTube Embed + X/Twitter Direct MP4 + Local Files)
          ------------------------------------------------------------------- */
       function getEmbeddableYouTubeId(info) {
         if (!info) return null;
@@ -2144,10 +2321,22 @@
         return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
       }
 
+      function getWatchTarget(clip) {
+        if (!clip) return null;
+        const ytId = getEmbeddableYouTubeId(clip);
+        if (ytId) {
+          return { kind: "youtube", key: `yt:${ytId}`, id: ytId, clip };
+        }
+        if (clip.preview_url && /^https?:\/\//i.test(clip.preview_url)) {
+          return { kind: "stream", key: `stream:${clip.preview_url}`, url: clip.preview_url, clip };
+        }
+        return null;
+      }
+
       function syncWatchButtons() {
-        const ytId = getEmbeddableYouTubeId(state.videoInfo);
-        const canWatch = Boolean(ytId);
-        const isPlayingCurrent = canWatch && state.playerKey === `yt:${ytId}` && !els.playerPane.hidden;
+        const target = getWatchTarget(getActiveClip());
+        const canWatch = Boolean(target);
+        const isPlayingCurrent = canWatch && state.playerKey === target.key && !els.playerPane.hidden;
 
         els.thumbWatchBtn.hidden = !canWatch;
         els.watchPreviewBtn.hidden = !canWatch;
@@ -2163,39 +2352,51 @@
         syncWatchButtons();
       }
 
-      function openYouTubePlayer(info) {
-        const ytId = getEmbeddableYouTubeId(info);
-        if (!ytId) {
-          showToast("inline stream only available for youtube links");
+      function openStreamPlayer(clip) {
+        const target = getWatchTarget(clip);
+        if (!target) {
+          showToast("inline stream unavailable for this link");
           return;
         }
-        const key = `yt:${ytId}`;
-        if (state.playerKey === key && !els.playerPane.hidden) {
+        if (state.playerKey === target.key && !els.playerPane.hidden) {
           els.playerPane.scrollIntoView({ behavior: "smooth", block: "nearest" });
           return;
         }
 
-        const iframe = document.createElement("iframe");
-        iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?autoplay=1&rel=0`;
-        iframe.title = info.title || "YouTube video player";
-        iframe.allow =
-          "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-        iframe.allowFullscreen = true;
-        iframe.referrerPolicy = "strict-origin-when-cross-origin";
+        if (target.kind === "youtube") {
+          const iframe = document.createElement("iframe");
+          iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(target.id)}?autoplay=1&rel=0`;
+          iframe.title = clip.title || "YouTube video player";
+          iframe.allow =
+            "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+          iframe.allowFullscreen = true;
+          iframe.referrerPolicy = "strict-origin-when-cross-origin";
+          els.playerModeTag.textContent = "youtube";
+          els.playerStage.classList.remove("is-audio");
+          els.playerStage.replaceChildren(iframe);
+        } else {
+          const video = document.createElement("video");
+          video.src = target.url;
+          video.controls = true;
+          video.autoplay = true;
+          video.playsInline = true;
+          video.loop = Boolean(clip.is_gif);
+          video.setAttribute("referrerpolicy", "no-referrer");
+          els.playerModeTag.textContent = clip.is_gif ? "x · gif" : "x · stream";
+          els.playerStage.classList.remove("is-audio");
+          els.playerStage.replaceChildren(video);
+        }
 
-        els.playerModeTag.textContent = "stream";
-        els.playerTitle.textContent = info.title || "YouTube video";
-        if (info.webpage_url) {
-          els.playerExternalLink.href = info.webpage_url;
+        els.playerTitle.textContent = clip.title || "Video stream";
+        if (clip.webpage_url) {
+          els.playerExternalLink.href = clip.webpage_url;
           els.playerExternalLink.hidden = false;
         } else {
           els.playerExternalLink.hidden = true;
         }
 
-        els.playerStage.classList.remove("is-audio");
-        els.playerStage.replaceChildren(iframe);
         els.playerPane.hidden = false;
-        state.playerKey = key;
+        state.playerKey = target.key;
         syncWatchButtons();
         els.playerPane.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
@@ -2203,39 +2404,50 @@
       function openLocalPlayer(item) {
         const baseUrl = item.download_url || `/api/file/${encodeURIComponent(item.filename || "")}`;
         const src = item.save_dir ? `${baseUrl}?save_dir=${encodeURIComponent(item.save_dir)}` : baseUrl;
-        const isAudio = item.format_type === "audio" || /\.(mp3|m4a|wav|ogg|flac)$/i.test(item.filename || "");
+        const isGif = item.format_type === "gif" || /\.gif$/i.test(item.filename || "");
+        const isAudio = !isGif && (item.format_type === "audio" || /\.(mp3|m4a|wav|ogg|flac)$/i.test(item.filename || ""));
 
-        const media = document.createElement(isAudio ? "audio" : "video");
-        media.src = src;
-        media.controls = true;
-        media.autoplay = true;
-        media.preload = "metadata";
+        let node;
+        if (isGif) {
+          node = document.createElement("img");
+          node.className = "gif-preview";
+          node.src = src;
+          node.alt = item.filename || "Downloaded GIF";
+          els.playerModeTag.textContent = "local gif";
+        } else {
+          node = document.createElement(isAudio ? "audio" : "video");
+          node.src = src;
+          node.controls = true;
+          node.autoplay = true;
+          node.preload = "metadata";
+          els.playerModeTag.textContent = isAudio ? "local audio" : "local video";
+        }
 
-        els.playerModeTag.textContent = isAudio ? "local audio" : "local video";
         els.playerTitle.textContent = item.filename || item.title || "Downloaded media";
         els.playerExternalLink.hidden = true;
 
         els.playerStage.classList.toggle("is-audio", isAudio);
-        els.playerStage.replaceChildren(media);
+        els.playerStage.replaceChildren(node);
         els.playerPane.hidden = false;
         state.playerKey = `local:${src}`;
         syncWatchButtons();
         els.playerPane.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
 
-      function toggleCurrentYouTubePlayer() {
-        const ytId = getEmbeddableYouTubeId(state.videoInfo);
-        if (!ytId) return;
-        if (state.playerKey === `yt:${ytId}` && !els.playerPane.hidden) {
+      function toggleCurrentStreamPlayer() {
+        const clip = getActiveClip();
+        const target = getWatchTarget(clip);
+        if (!target) return;
+        if (state.playerKey === target.key && !els.playerPane.hidden) {
           closePlayer();
         } else {
-          openYouTubePlayer(state.videoInfo);
+          openStreamPlayer(clip);
         }
       }
 
-      els.thumbWatchBtn.addEventListener("click", () => openYouTubePlayer(state.videoInfo));
-      els.watchPreviewBtn.addEventListener("click", toggleCurrentYouTubePlayer);
-      els.watchWhileDownloadingBtn.addEventListener("click", () => openYouTubePlayer(state.videoInfo));
+      els.thumbWatchBtn.addEventListener("click", () => openStreamPlayer(getActiveClip()));
+      els.watchPreviewBtn.addEventListener("click", toggleCurrentStreamPlayer);
+      els.watchWhileDownloadingBtn.addEventListener("click", () => openStreamPlayer(getActiveClip()));
       els.closePlayerBtn.addEventListener("click", closePlayer);
 
       function setFormatType(type) {
@@ -2254,7 +2466,8 @@
       els.tabAudio.addEventListener("click", () => setFormatType("audio"));
 
       function getPresets() {
-        return state.videoInfo?.formats?.[state.formatType] || [];
+        const clip = getActiveClip();
+        return clip?.formats?.[state.formatType] || [];
       }
 
       function getSelectedPreset() {
@@ -2265,8 +2478,15 @@
       function renderQualityRows() {
         const presets = getPresets();
         if (!presets.length) {
-          els.qualityGrid.replaceChildren();
+          const empty = document.createElement("div");
+          empty.className = "empty-presets";
+          empty.textContent =
+            state.formatType === "audio"
+              ? "no audio track available (silent gif)"
+              : "no downloadable formats found";
+          els.qualityGrid.replaceChildren(empty);
           els.downloadBtn.disabled = true;
+          els.ctaSummaryText.textContent = "—";
           return;
         }
 
@@ -2385,9 +2605,9 @@
       }
 
       function startDownload() {
-        const info = state.videoInfo;
+        const clip = getActiveClip();
         const preset = getSelectedPreset();
-        if (!info || !preset || state.isDownloading) return;
+        if (!clip || !preset || state.isDownloading) return;
 
         hideError();
         if (state.activeEventSource) {
@@ -2398,16 +2618,23 @@
         state.isDownloading = true;
         updateCta();
 
-        const targetUrl = info.webpage_url || els.urlInput.value.trim();
+        const targetUrl = clip.webpage_url || state.videoInfo?.webpage_url || els.urlInput.value.trim();
         const saveDir = els.saveDirInput.value.trim() || state.defaultSaveDir;
+        const effectiveType = preset.resolution === "gif" ? "gif" : state.formatType;
         const params = new URLSearchParams({
           url: targetUrl,
-          format_type: state.formatType,
+          format_type: effectiveType,
           resolution: preset.resolution,
         });
         if (saveDir) params.set("save_dir", saveDir);
+        if (state.videoInfo?.is_multi_clip && clip.clip_index) {
+          params.set("clip_index", String(clip.clip_index));
+        }
+        if (preset.format_id) params.set("format_id", preset.format_id);
+        const cookies = getSelectedCookiesBrowser();
+        if (cookies) params.set("cookies_browser", cookies);
 
-        els.progressTitle.textContent = info.title || "downloading...";
+        els.progressTitle.textContent = clip.title || "downloading...";
         els.progressQualityTag.textContent = `${preset.label} · ${preset.container}`;
         els.progressBadge.dataset.phase = "downloading";
         els.progressBadgeText.textContent = "connecting";
@@ -2633,7 +2860,7 @@
         } else if (e.key === "d" || e.key === "D") {
           if (!state.isDownloading) startDownload();
         } else if (e.key === "w" || e.key === "W") {
-          toggleCurrentYouTubePlayer();
+          toggleCurrentStreamPlayer();
         } else if (e.key >= "1" && e.key <= "9") {
           const idx = Number(e.key) - 1;
           const presets = getPresets();

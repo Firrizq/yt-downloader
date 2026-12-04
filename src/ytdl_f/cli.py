@@ -1,4 +1,4 @@
-"""Interactive monochrome CLI for ytdl-f."""
+"""Interactive monochrome CLI for ytdl-f (YouTube + X / Twitter)."""
 
 from __future__ import annotations
 
@@ -14,10 +14,12 @@ from typing import Any
 from ytdl_f import __version__
 from ytdl_f.config import (
     DEFAULT_DOWNLOAD_DIR,
+    SUPPORTED_COOKIE_BROWSERS,
     config_exists,
     get_config_path,
     get_default_download_dir,
     load_config,
+    normalize_cookie_browser,
     save_config,
 )
 from ytdl_f.engine import (
@@ -25,6 +27,7 @@ from ytdl_f.engine import (
     detect_dependencies,
     download_media,
     extract_video_info,
+    format_count_label,
     format_views,
     resolve_save_dir,
 )
@@ -45,7 +48,6 @@ def _enable_utf8_and_ansi() -> tuple[bool, bool]:
             pass
 
     if os.name == "nt":
-        # Enable ANSI virtual terminal processing on Windows 10/11 consoles
         try:
             import ctypes
 
@@ -120,7 +122,7 @@ def _prompt_download_dir(current_default: Path) -> Path:
             raw = ""
         target = raw or str(current_default)
         try:
-            saved = save_config(target)
+            saved = save_config(download_dir=target)
             return Path(saved["download_dir"])
         except (ValueError, OSError) as exc:
             print(f"  {err_text('error:')} {exc}")
@@ -132,7 +134,7 @@ def ensure_first_run_setup(skip_prompt: bool = False) -> Path:
         return get_default_download_dir()
 
     if skip_prompt or not sys.stdin.isatty():
-        saved = save_config(DEFAULT_DOWNLOAD_DIR)
+        saved = save_config(download_dir=DEFAULT_DOWNLOAD_DIR)
         return Path(saved["download_dir"])
 
     print()
@@ -153,24 +155,46 @@ def ensure_first_run_setup(skip_prompt: bool = False) -> Path:
 
 
 def cmd_config(args: argparse.Namespace) -> int:
+    changed = False
+
     if args.reset:
-        saved = save_config(DEFAULT_DOWNLOAD_DIR)
-        print(f"{ok_text('ok')} Default download folder reset to: {bold(saved['download_dir'])}")
+        saved = save_config(download_dir=DEFAULT_DOWNLOAD_DIR, cookies_browser=None)
+        print(f"{ok_text('ok')} Config reset to defaults:")
+        print(f"  download_dir    : {bold(saved['download_dir'])}")
+        print("  cookies_browser : off")
         return 0
 
     if args.set_dir:
         try:
-            saved = save_config(args.set_dir)
+            saved = save_config(download_dir=args.set_dir)
         except (ValueError, OSError) as exc:
             print(f"{err_text('error:')} {exc}", file=sys.stderr)
             return 1
         print(f"{ok_text('ok')} Default download folder set to: {bold(saved['download_dir'])}")
+        changed = True
+
+    if args.clear_cookies:
+        save_config(cookies_browser=None)
+        print(f"{ok_text('ok')} Browser cookies disabled (off).")
+        changed = True
+    elif args.cookies_browser is not None:
+        try:
+            saved = save_config(cookies_browser=args.cookies_browser)
+        except ValueError as exc:
+            print(f"{err_text('error:')} {exc}", file=sys.stderr)
+            return 1
+        val = saved["cookies_browser"] or "off"
+        print(f"{ok_text('ok')} Browser cookies set to: {bold(val)}")
+        changed = True
+
+    if changed:
         return 0
 
     if args.show or not sys.stdin.isatty():
         cfg = load_config()
-        print(f"download_dir : {cfg['download_dir']}")
-        print(f"config_file  : {get_config_path()}")
+        print(f"download_dir    : {cfg['download_dir']}")
+        print(f"cookies_browser : {cfg['cookies_browser'] or 'off'}")
+        print(f"config_file     : {get_config_path()}")
         return 0
 
     current = get_default_download_dir()
@@ -193,8 +217,8 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
     health = detect_dependencies(refresh=True)
     deps = health["dependencies"]
     cfg = load_config()
-
     plat = health["platform"]
+
     print()
     print(f"  {bold('ytdl-f doctor')} {dim(f'v{__version__} · {plat}')}")
     print(dim("  " + ("─" * 48 if USE_UNICODE else "-" * 48)))
@@ -218,8 +242,10 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
         _row("js-runtime", False, "no deno or node found in PATH", None)
 
     print()
-    print(f"  {dim('download_dir :')} {cfg['download_dir']}")
-    print(f"  {dim('config_file  :')} {get_config_path()}")
+    print(f"  {dim('platforms       :')} YouTube · X (Twitter)")
+    print(f"  {dim('download_dir    :')} {cfg['download_dir']}")
+    print(f"  {dim('cookies_browser :')} {cfg['cookies_browser'] or 'off'}")
+    print(f"  {dim('config_file     :')} {get_config_path()}")
 
     if not health["all_ok"]:
         print()
@@ -236,8 +262,60 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Interactive Download Command: `ytdl-f [mp4|mp3|m4a] <url>`
+# Interactive Selection Helpers (Multi-Clip Tweets + Quality Table)
 # ---------------------------------------------------------------------------
+
+
+def _select_clips(
+    info: dict[str, Any],
+    requested_clip: str | None,
+    auto_yes: bool,
+) -> list[dict[str, Any]] | None:
+    clips: list[dict[str, Any]] = info.get("clips") or [info]
+    if len(clips) <= 1:
+        return clips
+
+    if requested_clip:
+        val = requested_clip.strip().lower()
+        if val in ("a", "all"):
+            return clips
+        if val.isdigit():
+            idx = int(val)
+            if 1 <= idx <= len(clips):
+                return [clips[idx - 1]]
+        raise ValueError(f"Invalid --clip '{requested_clip}'. Choose 1-{len(clips)} or 'all'.")
+
+    if auto_yes or not sys.stdin.isatty():
+        return [clips[0]]
+
+    print()
+    print(f"  {bold(f'This X/Twitter post contains {len(clips)} videos:')}")
+    for clip in clips:
+        idx = clip["clip_index"]
+        top_preset = (clip.get("formats", {}).get("mp4") or [{}])[0]
+        res_hint = top_preset.get("label") or "MP4"
+        gif_tag = warn_text(" [GIF]") if clip.get("is_gif") else ""
+        print(f"    {bold(f'[{idx}]')}  Clip {idx}  {dim(clip['duration_formatted'])}  {dim(res_hint)}{gif_tag}")
+    print(f"    {bold('[A]')}  Download all {len(clips)} clips")
+    print()
+
+    while True:
+        try:
+            choice = input(f"  Select clip [1-{len(clips)} / A] (Enter = Clip 1, q = cancel): ").strip().lower()
+        except EOFError:
+            return [clips[0]]
+
+        if choice == "":
+            return [clips[0]]
+        if choice in ("q", "quit", "exit"):
+            return None
+        if choice in ("a", "all"):
+            return clips
+        if choice.isdigit():
+            idx = int(choice)
+            if 1 <= idx <= len(clips):
+                return [clips[idx - 1]]
+        print(f"  {err_text('Invalid choice.')} Enter 1-{len(clips)}, 'a' for all, or 'q' to cancel.")
 
 
 def _select_preset(
@@ -249,7 +327,6 @@ def _select_preset(
     if not presets:
         return None
 
-    # Default index: 1080p for mp4 if available, else first option (highest quality)
     default_idx = 0
     if mode == "mp4":
         for i, p in enumerate(presets):
@@ -257,12 +334,10 @@ def _select_preset(
                 default_idx = i
                 break
 
-    # Non-interactive override via -q / --quality
     if requested_quality:
         q = requested_quality.strip().lower().rstrip("p")
         if q.isdigit():
             q_num = int(q)
-            # Match exact resolution id first (e.g. 1080, 720, 320), else 1-based index
             for p in presets:
                 if p["id"].lower() == q:
                     return p
@@ -279,17 +354,16 @@ def _select_preset(
     if auto_yes or not sys.stdin.isatty():
         return presets[default_idx]
 
-    # Print clean numbered quality table
     print()
     for i, p in enumerate(presets, start=1):
         num = bold(f"[{i}]")
-        label = f"{p['label']:<18}"
+        label = f"{p['label']:<20}"
         fps = f" {p['fps']}fps" if p.get("fps") else ""
         spec = dim(f"{p['container']} · {p['codec']}{fps}")
         size = p.get("estimated_size") or ""
         warn = warn_text(" [needs ffmpeg]") if (p.get("requires_ffmpeg") and not p.get("ffmpeg_ready")) else ""
         marker = ok_text(" ← default") if (i - 1 == default_idx) else ""
-        print(f"  {num}  {label}  {spec:<38}  {size:>10}{warn}{marker}")
+        print(f"  {num}  {label}  {spec:<42}  {size:>10}{warn}{marker}")
 
     print()
     default_label = presets[default_idx]["label"]
@@ -312,9 +386,24 @@ def _select_preset(
         print(f"  {err_text('Invalid choice.')} Enter a number between 1 and {len(presets)}, or 'q' to cancel.")
 
 
+# ---------------------------------------------------------------------------
+# Main Download Command: `ytdl-f [mp4|mp3|m4a|gif] <url>`
+# ---------------------------------------------------------------------------
+
+
 def cmd_download(args: argparse.Namespace) -> int:
     mode: str = args.mode.lower()
     url: str = args.url
+
+    try:
+        cookies_browser = (
+            normalize_cookie_browser(args.cookies)
+            if args.cookies is not None
+            else None
+        )
+    except ValueError as exc:
+        print(f"{err_text('error:')} {exc}", file=sys.stderr)
+        return 1
 
     default_dir = ensure_first_run_setup(skip_prompt=bool(args.out or args.yes))
     try:
@@ -323,17 +412,16 @@ def cmd_download(args: argparse.Namespace) -> int:
         print(f"{err_text('error:')} {exc}", file=sys.stderr)
         return 1
 
-    # Warn early if audio mode and FFmpeg is missing
     health = detect_dependencies()
-    if mode in ("mp3", "m4a") and not health["dependencies"]["ffmpeg"]["installed"]:
-        print(f"{err_text('error:')} FFmpeg is required for {mode.upper()} extraction.", file=sys.stderr)
+    if mode in ("mp3", "m4a", "gif") and not health["dependencies"]["ffmpeg"]["installed"]:
+        print(f"{err_text('error:')} FFmpeg is required for {mode.upper()} export.", file=sys.stderr)
         print(f"Install: {bold(health['install_commands']['recommended'])}", file=sys.stderr)
         return 1
 
     sys.stdout.write(dim("  Fetching stream info..."))
     sys.stdout.flush()
     try:
-        info = extract_video_info(url)
+        info = extract_video_info(url, cookies_browser=cookies_browser)
     except (ValueError, RuntimeError) as exc:
         _clear_progress_line()
         print(f"{err_text('error:')} {exc}", file=sys.stderr)
@@ -341,81 +429,124 @@ def cmd_download(args: argparse.Namespace) -> int:
 
     _clear_progress_line()
     print()
-    print(f"  {bold(info['title'])}")
+    platform_badge = f"[{info.get('extractor') or 'Media'}]"
+    print(f"  {bold(info['title'])}  {dim(platform_badge)}")
     meta_parts = [info["channel"], info["duration_formatted"]]
     views = format_views(info.get("view_count"))
+    likes = format_count_label(info.get("like_count"), "like", "likes")
     if views:
         meta_parts.append(views)
+    elif likes:
+        meta_parts.append(likes)
+    if info.get("is_gif"):
+        meta_parts.append("GIF (silent)")
     print(f"  {dim(' · '.join(meta_parts))}")
     print(f"  {dim('out:')} {dest_dir}")
 
-    presets = info["formats"].get(mode) or []
     try:
-        chosen = _select_preset(presets, mode=mode, requested_quality=args.quality, auto_yes=args.yes)
+        selected_clips = _select_clips(info, requested_clip=args.clip, auto_yes=args.yes)
     except ValueError as exc:
         print(f"{err_text('error:')} {exc}", file=sys.stderr)
         return 1
 
-    if chosen is None:
+    if selected_clips is None:
         print(dim("  Cancelled."))
         return 0
 
-    print()
-    cancel_event = threading.Event()
+    is_multi_download = len(selected_clips) > 1
     is_tty = sys.stdout.isatty()
-
-    def on_event(ev: dict[str, Any]) -> None:
-        status = ev.get("status")
-        if not is_tty:
-            if status == "merging":
-                print(f"  {ev.get('message') or 'Merging with FFmpeg...'}")
-            return
-
-        if status == "downloading":
-            bar = _ascii_bar(ev.get("percent") or 0.0)
-            speed = ev.get("speed") or "--"
-            eta = ev.get("eta") or "--:--"
-            line = f"  {bar}  {speed:<12}  ETA {eta:<8}"
-            sys.stdout.write("\r" + line)
-            sys.stdout.flush()
-        elif status == "merging":
-            bar = _ascii_bar(ev.get("percent") or 99.0)
-            msg = ev.get("message") or "Merging with FFmpeg..."
-            _clear_progress_line()
-            sys.stdout.write(f"\r  {warn_text(bar)}  {warn_text(msg)}")
-            sys.stdout.flush()
-
-    try:
-        result = download_media(
-            url=info.get("webpage_url") or url,
-            format_type=mode,
-            quality=chosen["resolution"],
-            save_dir=dest_dir,
-            on_event=on_event,
-            cancel_event=cancel_event,
-        )
-    except KeyboardInterrupt:
-        cancel_event.set()
-        if is_tty:
-            _clear_progress_line()
-        print(f"\n  {warn_text('Cancelled.')}", file=sys.stderr)
-        return 130
-    except DownloadCancelled:
-        if is_tty:
-            _clear_progress_line()
-        print(f"  {warn_text('Cancelled.')}", file=sys.stderr)
-        return 130
-    except (ValueError, RuntimeError) as exc:
-        if is_tty:
-            _clear_progress_line()
-        print(f"\n{err_text('error:')} {exc}", file=sys.stderr)
-        return 1
-
-    if is_tty:
-        _clear_progress_line()
     check = "✓" if USE_UNICODE else "[ok]"
-    size_label = f"({result['size_formatted']})"
-    print(f"  {ok_text(check)} Saved {bold(result['filepath'])} {dim(size_label)}")
+
+    for clip in selected_clips:
+        clip_idx = clip.get("clip_index", 1) if info.get("is_multi_clip") else None
+        if is_multi_download:
+            print()
+            print(f"  {bold(f'Clip {clip_idx}/{len(selected_clips)}')} {dim(clip['duration_formatted'])}")
+
+        if mode in ("mp3", "m4a") and not clip.get("has_audio", True):
+            print(f"  {warn_text('!')} Skipping — this X/Twitter post is a silent GIF with no audio track.")
+            if not is_multi_download:
+                return 1
+            continue
+
+        if mode == "gif":
+            chosen = {"resolution": "gif", "format_id": "", "label": "Animated GIF (.gif)"}
+        else:
+            presets = clip["formats"].get(mode) or []
+            try:
+                chosen = _select_preset(
+                    presets,
+                    mode=mode,
+                    requested_quality=args.quality,
+                    auto_yes=(args.yes or is_multi_download),
+                )
+            except ValueError as exc:
+                print(f"{err_text('error:')} {exc}", file=sys.stderr)
+                return 1
+
+            if chosen is None:
+                print(dim("  Cancelled."))
+                return 0
+
+        print()
+        cancel_event = threading.Event()
+
+        def on_event(ev: dict[str, Any]) -> None:
+            status = ev.get("status")
+            if not is_tty:
+                if status == "merging":
+                    print(f"  {ev.get('message') or 'Processing with FFmpeg...'}")
+                return
+
+            if status == "downloading":
+                bar = _ascii_bar(ev.get("percent") or 0.0)
+                speed = ev.get("speed") or "--"
+                eta = ev.get("eta") or "--:--"
+                line = f"  {bar}  {speed:<12}  ETA {eta:<8}"
+                sys.stdout.write("\r" + line)
+                sys.stdout.flush()
+            elif status == "merging":
+                bar = _ascii_bar(ev.get("percent") or 99.0)
+                msg = ev.get("message") or "Processing with FFmpeg..."
+                _clear_progress_line()
+                sys.stdout.write(f"\r  {warn_text(bar)}  {warn_text(msg)}")
+                sys.stdout.flush()
+
+        effective_mode = "gif" if chosen.get("resolution") == "gif" else mode
+        try:
+            result = download_media(
+                url=clip.get("webpage_url") or url,
+                format_type=effective_mode,
+                quality=chosen["resolution"],
+                save_dir=dest_dir,
+                on_event=on_event,
+                cancel_event=cancel_event,
+                clip_index=clip_idx,
+                format_id=chosen.get("format_id") or None,
+                cookies_browser=cookies_browser,
+            )
+        except KeyboardInterrupt:
+            cancel_event.set()
+            if is_tty:
+                _clear_progress_line()
+            print(f"\n  {warn_text('Cancelled.')}", file=sys.stderr)
+            return 130
+        except DownloadCancelled:
+            if is_tty:
+                _clear_progress_line()
+            print(f"  {warn_text('Cancelled.')}", file=sys.stderr)
+            return 130
+        except (ValueError, RuntimeError) as exc:
+            if is_tty:
+                _clear_progress_line()
+            print(f"\n{err_text('error:')} {exc}", file=sys.stderr)
+            return 1
+
+        if is_tty:
+            _clear_progress_line()
+        size_label = f"({result['size_formatted']})"
+        print(f"  {ok_text(check)} Saved {bold(result['filepath'])} {dim(size_label)}")
+
     print()
     return 0
 
@@ -477,15 +608,19 @@ def cmd_ui(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    browsers_list = ", ".join(SUPPORTED_COOKIE_BROWSERS)
     parser = argparse.ArgumentParser(
         prog="ytdl-f",
-        description="Fast local YouTube video & audio downloader CLI (+ optional local web UI).",
+        description="Fast local YouTube & X (Twitter) video/audio downloader CLI (+ optional local web UI).",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "examples:\n"
             "  ytdl-f mp4 https://www.youtube.com/watch?v=aqz-KE-bpKQ\n"
+            "  ytdl-f mp4 https://x.com/user/status/1234567890\n"
+            "  ytdl-f mp4 https://x.com/user/status/1234567890 --clip all\n"
+            "  ytdl-f gif https://x.com/user/status/1234567890\n"
             "  ytdl-f mp3 https://youtu.be/dQw4w9WgXcQ\n"
-            "  ytdl-f m4a https://youtu.be/dQw4w9WgXcQ -o ~/Music\n"
+            "  ytdl-f m4a https://x.com/user/status/1234567890 --cookies chrome\n"
             "  ytdl-f config\n"
             "  ytdl-f doctor\n"
             "  ytdl-f ui --open\n"
@@ -501,29 +636,40 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
     for mode, help_text in (
-        ("mp4", "Download video as MP4 (interactive quality picker)"),
+        ("mp4", "Download YouTube or X/Twitter video as MP4 (interactive quality picker)"),
         ("mp3", "Extract audio as MP3 with cover art & metadata"),
         ("m4a", "Download original M4A audio with cover art & metadata"),
+        ("gif", "Export an X/Twitter GIF or short clip as a looping animated .gif"),
     ):
         p = sub.add_parser(mode, help=help_text)
-        p.add_argument("url", help="YouTube or supported media URL")
+        p.add_argument("url", help="YouTube or X/Twitter URL (supports x.com, twitter.com, fxtwitter, vxtwitter)")
         p.add_argument("-o", "--out", help="Override output folder for this download")
         p.add_argument(
             "-q",
             "--quality",
-            help="Skip prompt by specifying resolution/bitrate (e.g. 1080, 720, 320) or option number (1-6)",
+            help="Skip prompt by specifying resolution/bitrate (e.g. 1080, 720, 320, gif) or option number (1-6)",
+        )
+        p.add_argument(
+            "--clip",
+            help="For multi-video X/Twitter posts: clip number (1-4) or 'all'",
+        )
+        p.add_argument(
+            "--cookies",
+            help=f"Read browser cookies for age-restricted/NSFW posts ({browsers_list}, or 'none')",
         )
         p.add_argument(
             "-y",
             "--yes",
             action="store_true",
-            help="Skip interactive prompts and use default quality/path",
+            help="Skip interactive prompts and use default quality/clip/path",
         )
         p.set_defaults(mode=mode, func=cmd_download)
 
-    p_cfg = sub.add_parser("config", help="View or change the default download folder")
+    p_cfg = sub.add_parser("config", help="View or change default download folder and browser cookies")
     p_cfg.add_argument("--set", dest="set_dir", help="Set default download folder non-interactively")
-    p_cfg.add_argument("--reset", action="store_true", help="Reset download folder to ~/Downloads")
+    p_cfg.add_argument("--cookies", dest="cookies_browser", help=f"Set default cookies browser ({browsers_list})")
+    p_cfg.add_argument("--clear-cookies", action="store_true", help="Disable saved browser cookies")
+    p_cfg.add_argument("--reset", action="store_true", help="Reset config to defaults (~/Downloads, cookies off)")
     p_cfg.add_argument("--show", action="store_true", help="Print current config and exit")
     p_cfg.set_defaults(func=cmd_config)
 

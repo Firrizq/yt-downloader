@@ -57,6 +57,7 @@ app = FastAPI(
 
 class InfoRequest(BaseModel):
     url: str = Field(..., min_length=1, max_length=2048)
+    cookies_browser: str | None = None
 
 
 class OpenFolderRequest(BaseModel):
@@ -80,7 +81,11 @@ async def api_health(refresh: bool = Query(default=False)) -> dict[str, Any]:
 @app.post("/api/info")
 async def api_info(payload: InfoRequest) -> dict[str, Any]:
     try:
-        return await asyncio.to_thread(extract_video_info, payload.url)
+        return await asyncio.to_thread(
+            extract_video_info,
+            payload.url,
+            cookies_browser=payload.cookies_browser,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -141,9 +146,12 @@ async def api_thumbnail(url: str = Query(..., min_length=8, max_length=2048)) ->
 async def api_download(
     request: Request,
     url: str = Query(..., min_length=1, max_length=2048),
-    format_type: Literal["video", "audio"] = Query(default="video"),
+    format_type: Literal["video", "audio", "gif"] = Query(default="video"),
     resolution: str = Query(default="1080"),
     save_dir: str | None = Query(default=None),
+    clip_index: int | None = Query(default=None, ge=1, le=20),
+    format_id: str | None = Query(default=None, max_length=64),
+    cookies_browser: str | None = Query(default=None, max_length=32),
 ) -> StreamingResponse:
     def sse_encode(payload: dict[str, Any]) -> str:
         return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
@@ -165,6 +173,9 @@ async def api_download(
                     save_dir=save_dir,
                     on_event=emit,
                     cancel_event=cancel_event,
+                    clip_index=clip_index,
+                    format_id=format_id,
+                    cookies_browser=cookies_browser,
                 )
                 resolved_path = Path(result["filepath"]).resolve()
                 DOWNLOADED_FILES[resolved_path.name] = resolved_path

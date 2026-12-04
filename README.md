@@ -1,13 +1,13 @@
 # ytdl-f
 
-A fast, cross-platform **YouTube video & audio downloader CLI** with a built-in **monochrome local Web UI**, powered by `yt-dlp`, `ffmpeg`, and `mutagen`.
+A fast, cross-platform **YouTube & X (Twitter) video/audio downloader CLI** with a built-in **monochrome local Web UI**, powered by `yt-dlp`, `ffmpeg`, and `mutagen`.
 
-Type `ytdl-f mp4 <url>`, pick a quality by number, and the file downloads straight to your saved folder — or run `ytdl-f ui --open` for the keyboard-first browser interface with an inline **watch-while-downloading** video player.
+Type `ytdl-f mp4 <url>` for either YouTube or X/Twitter, pick a quality by number, and the file downloads straight to your saved folder — or run `ytdl-f ui --open` for the keyboard-first browser interface with an inline **watch-while-downloading** video player.
 
 ```text
 $ ytdl-f mp4 https://www.youtube.com/watch?v=aqz-KE-bpKQ
 
-  Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film
+  Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film  [Youtube]
   Blender · 00:10:35 · 24.5M views
   out: C:\Users\you\Downloads
 
@@ -27,14 +27,17 @@ $ ytdl-f mp4 https://www.youtube.com/watch?v=aqz-KE-bpKQ
 
 ## Features
 
-- **True 4K / 2K / 1080p MP4 Downloads:** Resolution-first stream selection (`2160p`, `1440p`, `1080p`, `720p`, `480p`, `360p`, including 2:1 ultrawide and vertical Shorts) preferring direct HTTPS streams and H.264 where available, merged losslessly with AAC/M4A via FFmpeg.
+- **YouTube + X (Twitter) Support:**
+  - Accepts `youtube.com`, `youtu.be`, YouTube Shorts, `x.com`, `twitter.com`, `mobile.twitter.com`, and automatically normalizes mirror links (`fxtwitter.com`, `vxtwitter.com`, `fixupx.com`, `fixvx.com`) while stripping tracking query params.
+  - **Multi-Video Tweets:** Interactive clip picker (`[1]`, `[2]`, …, `[A] All`) in the CLI (`--clip <N|all>`) and inline clip-switcher tabs in the Web UI.
+  - **Twitter GIFs:** Detects silent looping Twitter GIFs automatically — download as lightweight original `.mp4` or convert to a palette-optimized looping **`.gif`** via FFmpeg (`ytdl-f gif <url>` or pick `Animated GIF (.gif)`).
+- **True 4K / 2K / 1080p MP4 Downloads:** Resolution-first stream selection (`2160p`–`360p` on YouTube, plus exact native resolutions like `1080p`/`720p`/`540p`/`270p` on X/Twitter) preferring direct HTTPS streams and H.264 where available, merged losslessly with AAC/M4A via FFmpeg.
 - **High-Quality Audio Extraction:** `mp3` (`320` / `192` / `128` kbps) and original `m4a` with automatic JPEG thumbnail conversion, cover art embedding (`mutagen`), and metadata/chapter tagging.
-- **Modern YouTube Support:** Automatic `deno` / `node` JavaScript runtime detection and `ejs:github` support for YouTube signature challenges.
-- **First-Run Persistent Config:** Prompts once for your default download folder and remembers it across sessions (`%APPDATA%\ytdl-f\config.json` on Windows, `~/.config/ytdl-f/config.json` on macOS/Linux).
+- **Optional Browser Cookies (`--cookies`):** Opt-in local cookie reading (`chrome`, `edge`, `firefox`, `brave`, `safari`, `opera`, `vivaldi`) for NSFW, age-restricted, or protected X/Twitter & YouTube posts — off by default, zero credentials stored.
 - **Monochrome Developer Web UI (`ytdl-f ui`):**
   - Zero external CDN dependencies, automatic + manual Dark/Light theme, live SSE progress with ASCII telemetry, and native **Show in Folder** / **Download File** actions.
-  - **Watch While Downloading:** Built-in privacy-enhanced YouTube player (`youtube-nocookie.com`) so you can watch the video uninterrupted while large 4K downloads run.
-  - **Local Media Playback:** Play completed `.mp4`, `.mp3`, and `.m4a` files directly inside the UI straight from disk.
+  - **Watch While Downloading:** Inline `youtube-nocookie.com` embed for YouTube AND native HTML5 `<video>` stream player for X/Twitter so you can watch uninterrupted while downloading.
+  - **Local Media Playback:** Play completed `.mp4`, `.mp3`, `.m4a`, and `.gif` files directly inside the UI straight from disk.
   - **Smart Port Handling:** Automatically switches to the next available port (`8001`, `8002`, …) if port `8000` is already in use.
 
 ---
@@ -85,23 +88,35 @@ brew install Firrizq/tap/ytdl-f
 ## CLI Usage
 
 ```bash
-# Download video as MP4 (interactive numbered quality selector)
-ytdl-f mp4 <url>
+# Download YouTube or X/Twitter video as MP4 (interactive numbered quality picker)
+ytdl-f mp4 https://www.youtube.com/watch?v=aqz-KE-bpKQ
+ytdl-f mp4 https://x.com/user/status/1234567890
+ytdl-f mp4 https://fxtwitter.com/user/status/1234567890
 
-# Extract audio as MP3 (choose 320 / 192 / 128 kbps; embeds cover art & tags)
-ytdl-f mp3 <url>
+# Multi-video X/Twitter post: pick interactively or specify clip / all
+ytdl-f mp4 https://x.com/user/status/1234567890 --clip 2
+ytdl-f mp4 https://x.com/user/status/1234567890 --clip all
 
-# Download original M4A audio (embeds cover art & tags)
-ytdl-f m4a <url>
+# Export an X/Twitter GIF or short clip as a looping animated .gif
+ytdl-f gif https://x.com/user/status/1234567890
+
+# Extract audio as MP3 (320 / 192 / 128 kbps) or original M4A (with cover art & tags)
+ytdl-f mp3 https://youtu.be/dQw4w9WgXcQ
+ytdl-f m4a https://x.com/user/status/1234567890
+
+# Age-restricted / NSFW X or YouTube posts using local browser cookies
+ytdl-f mp4 https://x.com/user/status/1234567890 --cookies chrome
 
 # Non-interactive flags: pick resolution/bitrate/index, override folder, or accept default
 ytdl-f mp4 <url> -q 1080
 ytdl-f mp3 <url> -q 320 -o ~/Music
 ytdl-f mp4 <url> -y
 
-# View or change your saved default download folder anytime
+# View or change saved default download folder & browser cookies anytime
 ytdl-f config
 ytdl-f config --set ~/Videos
+ytdl-f config --cookies firefox
+ytdl-f config --clear-cookies
 ytdl-f config --show
 ytdl-f config --reset
 
@@ -119,8 +134,10 @@ ytdl-f ui --port 8080
 
 Run `ytdl-f ui --open` to launch the local web interface on `127.0.0.1` (default port `8000`, automatically falling back to `8001+` if busy):
 
-- **Watch while downloading:** Click the video thumbnail, click **`▶ watch while downloading`** during an active transfer, or press **`w`** to open the inline video player without interrupting your download.
-- **Play downloaded files:** Click **`Play`** on any entry in **Session Downloads** to preview local `.mp4`, `.mp3`, or `.m4a` files directly in the browser.
+- **Watch while downloading:** Click the thumbnail, click **`▶ watch while downloading`** during a transfer, or press **`w`** to play YouTube (`youtube-nocookie.com`) or X/Twitter (direct HTML5 `<video>`) streams uninterrupted while downloading.
+- **Multi-clip switcher:** Multi-video tweets show compact `clip 1`, `clip 2`, … chips right inside the Stream Inspector.
+- **Play downloaded files:** Click **`Play`** on any entry in **Session Downloads** to preview local `.mp4`, `.mp3`, `.m4a`, or `.gif` files directly in the browser.
+- **Cookies selector:** Optional `cookies:` dropdown in the `out:` strip (`off` by default) for NSFW or age-restricted posts.
 
 ### Keyboard Shortcuts *(outside text inputs)*
 
@@ -153,9 +170,9 @@ Run `ytdl-f ui --open` to launch the local web interface on `127.0.0.1` (default
 └── src/ytdl_f/
     ├── __init__.py                # Package version
     ├── __main__.py                # `python -m ytdl_f` entrypoint
-    ├── cli.py                     # Interactive CLI (`mp4`, `mp3`, `m4a`, `config`, `doctor`, `ui`)
-    ├── config.py                  # Cross-platform persistent download folder config
-    ├── engine.py                  # Core yt-dlp, FFmpeg, EJS runtime & quality preset engine
+    ├── cli.py                     # Interactive CLI (`mp4`, `mp3`, `m4a`, `gif`, `config`, `doctor`, `ui`)
+    ├── config.py                  # Cross-platform persistent download folder & cookies config
+    ├── engine.py                  # Core YouTube + X/Twitter yt-dlp, FFmpeg, GIF, EJS runtime & presets engine
     ├── server.py                  # Local FastAPI backend for `ytdl-f ui` (SSE progress, port fallback, file actions)
     └── index.html                 # Self-contained monochrome dev TUI frontend + inline media player
 ```
@@ -176,27 +193,16 @@ ytdl-f doctor
 Pushing a `v*` tag triggers [.github/workflows/release.yml](.github/workflows/release.yml), which:
 1. Builds and smoke-tests standalone binaries for **macOS (arm64 + x64)**, **Linux (x64)**, and **Windows (x64)**.
 2. Generates `SHA256SUMS.txt` and publishes the GitHub Release.
-3. Automatically commits the updated `Formula/ytdl-f.rb` to [`Firrizq/homebrew-tap`](https://github.com/Firrizq/homebrew-tap) when the `HOMEBREW_TAP_TOKEN` repository secret is configured (fine-grained PAT scoped to `Firrizq/homebrew-tap` with `Contents: Read and write`).
-
-To cut a new release:
-```bash
-# 1. Bump version in pyproject.toml and src/ytdl_f/__init__.py
-# 2. Commit, tag, and push:
-git add .
-git commit -m "chore: release v1.0.3"
-git push origin main
-git tag v1.0.3
-git push origin v1.0.3
-```
+3. Automatically commits the updated `Formula/ytdl-f.rb` to [`Firrizq/homebrew-tap`](https://github.com/Firrizq/homebrew-tap) when the `HOMEBREW_TAP_TOKEN` repository secret is configured.
 
 ---
 
 ## Troubleshooting
 
+- **X/Twitter says post requires login (NSFW / age-restricted):** Pass `--cookies chrome` (or `firefox`/`edge`/`safari`) in CLI, or pick a browser in the `cookies:` dropdown in `ytdl-f ui`. On Windows, if Chrome locks its cookie database, close Chrome or use `--cookies firefox`.
 - **macOS Homebrew says `Your Command Line Tools are too outdated`:** Update Xcode Command Line Tools (`sudo rm -rf /Library/Developer/CommandLineTools && sudo xcode-select --install`), then re-run `brew install Firrizq/tap/ytdl-f`.
 - **Windows `winget` permission error (`not permitted from an administrator context`):** Run `winget install Gyan.FFmpeg DenoLand.Deno` in a regular (non-Administrator) PowerShell window.
-- **FFmpeg installed on Windows but not detected:** `ytdl-f` automatically refreshes `PATH` from the Windows Registry on startup and on **Re-check** / `ytdl-f doctor`.
-- **Port `8000` already in use:** `ytdl-f ui` automatically switches to the next available port (`8001+`), or you can specify one explicitly with `ytdl-f ui --port 8080`.
-- **YouTube fetch/download stops working later:** YouTube changes frequently — upgrade `ytdl-f` (or `yt-dlp`) to pull the latest extractors.
+- **Port `8000` already in use:** `ytdl-f ui` automatically switches to the next available port (`8001+`), or pass `--port 8080`.
+- **YouTube or X fetch stops working later:** Platforms change frequently — upgrade `ytdl-f` to pull the latest `yt-dlp` extractors.
 
 > **Note:** Intended strictly for personal, local use with content you have permission to download.

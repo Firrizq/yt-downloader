@@ -9,6 +9,17 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_DOWNLOAD_DIR = Path.home() / "Downloads"
+SUPPORTED_COOKIE_BROWSERS: tuple[str, ...] = (
+    "chrome",
+    "edge",
+    "firefox",
+    "brave",
+    "safari",
+    "opera",
+    "vivaldi",
+    "chromium",
+)
+_UNSET = object()
 
 
 def get_config_dir() -> Path:
@@ -46,6 +57,19 @@ def normalize_dir_path(raw: str | Path | None) -> Path:
     return path.resolve()
 
 
+def normalize_cookie_browser(raw: str | None) -> str | None:
+    """Validate optional browser name for yt-dlp cookies-from-browser."""
+    if raw is None:
+        return None
+    cleaned = str(raw).strip().lower()
+    if not cleaned or cleaned in ("none", "off", "false", "disabled"):
+        return None
+    if cleaned not in SUPPORTED_COOKIE_BROWSERS:
+        allowed = ", ".join(SUPPORTED_COOKIE_BROWSERS)
+        raise ValueError(f"Unsupported browser '{raw}'. Choose one of: {allowed} (or 'none').")
+    return cleaned
+
+
 def load_config() -> dict[str, Any]:
     """Load saved configuration, falling back to sensible defaults."""
     path = get_config_path()
@@ -59,21 +83,43 @@ def load_config() -> dict[str, Any]:
             data = {}
 
     dl_dir = normalize_dir_path(data.get("download_dir"))
+    try:
+        cookies_browser = normalize_cookie_browser(data.get("cookies_browser"))
+    except ValueError:
+        cookies_browser = None
+
     return {
         "download_dir": str(dl_dir),
+        "cookies_browser": cookies_browser,
     }
 
 
-def save_config(download_dir: str | Path) -> dict[str, Any]:
-    """Validate, create if needed, and persist the default download folder."""
-    resolved = normalize_dir_path(download_dir)
-    resolved.mkdir(parents=True, exist_ok=True)
-    if not resolved.is_dir():
-        raise ValueError(f"Path is not a directory: {resolved}")
+def save_config(
+    download_dir: str | Path | object = _UNSET,
+    cookies_browser: str | None | object = _UNSET,
+) -> dict[str, Any]:
+    """Validate and persist download folder and/or cookies browser settings."""
+    current = load_config()
+
+    if download_dir is _UNSET:
+        resolved = normalize_dir_path(current["download_dir"])
+    else:
+        resolved = normalize_dir_path(download_dir)  # type: ignore[arg-type]
+        resolved.mkdir(parents=True, exist_ok=True)
+        if not resolved.is_dir():
+            raise ValueError(f"Path is not a directory: {resolved}")
+
+    if cookies_browser is _UNSET:
+        browser = current.get("cookies_browser")
+    else:
+        browser = normalize_cookie_browser(cookies_browser)  # type: ignore[arg-type]
 
     cfg_path = get_config_path()
     cfg_path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {"download_dir": str(resolved)}
+    payload: dict[str, Any] = {
+        "download_dir": str(resolved),
+        "cookies_browser": browser,
+    }
     cfg_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return payload
 
@@ -81,3 +127,8 @@ def save_config(download_dir: str | Path) -> dict[str, Any]:
 def get_default_download_dir() -> Path:
     """Return the user's configured download directory (or ~/Downloads)."""
     return normalize_dir_path(load_config().get("download_dir"))
+
+
+def get_default_cookies_browser() -> str | None:
+    """Return the user's configured browser for cookies, or None."""
+    return load_config().get("cookies_browser")
