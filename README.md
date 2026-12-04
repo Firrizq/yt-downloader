@@ -1,8 +1,8 @@
 # ytdl-f
 
-A fast, cross-platform **YouTube & X (Twitter) video/audio downloader CLI** with a built-in **monochrome local Web UI**, powered by `yt-dlp`, `ffmpeg`, and `mutagen`.
+A fast, cross-platform **YouTube, X (Twitter) & Instagram video/audio downloader CLI** with a built-in **monochrome local Web UI**, powered by `yt-dlp`, `ffmpeg`, and `mutagen`.
 
-Type `ytdl-f mp4 <url>` for either YouTube or X/Twitter, pick a quality by number, and the file downloads straight to your saved folder — or run `ytdl-f ui --open` for the keyboard-first browser interface with an inline **watch-while-downloading** video player.
+Type `ytdl-f mp4 <url>` for YouTube, X/Twitter, or Instagram Reels/Posts/Carousels, pick a quality by number, and the file downloads straight to your saved folder — or run `ytdl-f ui --open` for the keyboard-first browser interface with an inline **watch-while-downloading** video player.
 
 ```text
 $ ytdl-f mp4 https://www.youtube.com/watch?v=aqz-KE-bpKQ
@@ -27,16 +27,16 @@ $ ytdl-f mp4 https://www.youtube.com/watch?v=aqz-KE-bpKQ
 
 ## Features
 
-- **YouTube + X (Twitter) Support:**
-  - Accepts `youtube.com`, `youtu.be`, YouTube Shorts, `x.com`, `twitter.com`, `mobile.twitter.com`, and automatically normalizes mirror links (`fxtwitter.com`, `vxtwitter.com`, `fixupx.com`, `fixvx.com`) while stripping tracking query params.
-  - **Multi-Video Tweets:** Interactive clip picker (`[1]`, `[2]`, …, `[A] All`) in the CLI (`--clip <N|all>`) and inline clip-switcher tabs in the Web UI.
-  - **Twitter GIFs:** Detects silent looping Twitter GIFs automatically — download as lightweight original `.mp4` or convert to a palette-optimized looping **`.gif`** via FFmpeg (`ytdl-f gif <url>` or pick `Animated GIF (.gif)`).
-- **True 4K / 2K / 1080p MP4 Downloads:** Resolution-first stream selection (`2160p`–`360p` on YouTube, plus exact native resolutions like `1080p`/`720p`/`540p`/`270p` on X/Twitter) preferring direct HTTPS streams and H.264 where available, merged losslessly with AAC/M4A via FFmpeg.
-- **High-Quality Audio Extraction:** `mp3` (`320` / `192` / `128` kbps) and original `m4a` with automatic JPEG thumbnail conversion, cover art embedding (`mutagen`), and metadata/chapter tagging.
-- **Optional Browser Cookies (`--cookies`):** Opt-in local cookie reading (`chrome`, `edge`, `firefox`, `brave`, `safari`, `opera`, `vivaldi`) for NSFW, age-restricted, or protected X/Twitter & YouTube posts — off by default, zero credentials stored.
+- **YouTube + X (Twitter) + Instagram Support:**
+  - **YouTube:** `youtube.com`, `youtu.be`, Shorts, Music — resolution-first 4K/2K/1080p MP4 with direct HTTPS streams & H.264 preference.
+  - **X (Twitter):** `x.com`, `twitter.com`, `mobile.twitter.com`, mirror links (`fxtwitter.com`, `vxtwitter.com`, `fixupx.com`, `fixvx.com`), multi-video posts, and silent Twitter GIFs (MP4 or palette `.gif`).
+  - **Instagram:** Reels (`/reel/`), Posts (`/p/`), Carousels (multi-video posts, automatically skipping photo-only slides), Stories (`/stories/`, with `--cookies`), mobile `/share/` redirect links, and mirror links (`ddinstagram.com`, `kkinstagram.com`, `vxinstagram.com`). Clean `@handle - caption (1080p).mp4` filenames prevent collisions.
+- **Multi-Clip Posts & Carousels:** Interactive clip picker (`[1]`, `[2]`, …, `[A] All`) in CLI (`--clip <N|all>`) and inline clip-switcher tabs in the Web UI.
+- **High-Quality Audio & GIF Export:** `mp3` (`320` / `192` / `128` kbps) and original `m4a` with automatic JPEG thumbnail conversion, cover art embedding (`mutagen`), and metadata/chapter tagging, plus `ytdl-f gif` for crisp two-pass FFmpeg looping GIFs.
+- **Optional Browser Cookies (`--cookies`):** Opt-in local cookie reading (`chrome`, `edge`, `firefox`, `brave`, `safari`, `opera`, `vivaldi`) for Instagram Stories/Posts and age-restricted/NSFW X & YouTube videos — off by default, zero credentials stored.
 - **Monochrome Developer Web UI (`ytdl-f ui`):**
   - Zero external CDN dependencies, automatic + manual Dark/Light theme, live SSE progress with ASCII telemetry, and native **Show in Folder** / **Download File** actions.
-  - **Watch While Downloading:** Inline `youtube-nocookie.com` embed for YouTube AND native HTML5 `<video>` stream player for X/Twitter so you can watch uninterrupted while downloading.
+  - **Watch While Downloading:** Inline `youtube-nocookie.com` embed for YouTube, direct HTML5 `<video>` for X/Twitter, and Range-proxied portrait-aware HTML5 `<video>` for Instagram Reels & Posts (avoiding Meta CORP blocking).
   - **Local Media Playback:** Play completed `.mp4`, `.mp3`, `.m4a`, and `.gif` files directly inside the UI straight from disk.
   - **Smart Port Handling:** Automatically switches to the next available port (`8001`, `8002`, …) if port `8000` is already in use.
 
@@ -88,24 +88,26 @@ brew install Firrizq/tap/ytdl-f
 ## CLI Usage
 
 ```bash
-# Download YouTube or X/Twitter video as MP4 (interactive numbered quality picker)
+# Download YouTube, X/Twitter, or Instagram Reel/Post as MP4 (interactive numbered quality picker)
 ytdl-f mp4 https://www.youtube.com/watch?v=aqz-KE-bpKQ
 ytdl-f mp4 https://x.com/user/status/1234567890
-ytdl-f mp4 https://fxtwitter.com/user/status/1234567890
+ytdl-f mp4 https://www.instagram.com/reel/CODE/
+ytdl-f mp4 https://ddinstagram.com/reel/CODE/
 
-# Multi-video X/Twitter post: pick interactively or specify clip / all
-ytdl-f mp4 https://x.com/user/status/1234567890 --clip 2
-ytdl-f mp4 https://x.com/user/status/1234567890 --clip all
+# Multi-video tweet or Instagram Carousel: pick interactively or specify clip / all
+ytdl-f mp4 https://www.instagram.com/p/CODE/ --clip 2
+ytdl-f mp4 https://www.instagram.com/p/CODE/ --clip all
 
-# Export an X/Twitter GIF or short clip as a looping animated .gif
+# Instagram Stories or login-gated / NSFW posts using local browser cookies
+ytdl-f mp4 https://www.instagram.com/stories/user/123456/ --cookies chrome
+ytdl-f mp4 https://x.com/user/status/1234567890 --cookies firefox
+
+# Export a Twitter GIF or short Reel/clip as a looping animated .gif
 ytdl-f gif https://x.com/user/status/1234567890
 
 # Extract audio as MP3 (320 / 192 / 128 kbps) or original M4A (with cover art & tags)
-ytdl-f mp3 https://youtu.be/dQw4w9WgXcQ
-ytdl-f m4a https://x.com/user/status/1234567890
-
-# Age-restricted / NSFW X or YouTube posts using local browser cookies
-ytdl-f mp4 https://x.com/user/status/1234567890 --cookies chrome
+ytdl-f mp3 https://www.instagram.com/reel/CODE/
+ytdl-f m4a https://youtu.be/dQw4w9WgXcQ
 
 # Non-interactive flags: pick resolution/bitrate/index, override folder, or accept default
 ytdl-f mp4 <url> -q 1080
@@ -134,10 +136,10 @@ ytdl-f ui --port 8080
 
 Run `ytdl-f ui --open` to launch the local web interface on `127.0.0.1` (default port `8000`, automatically falling back to `8001+` if busy):
 
-- **Watch while downloading:** Click the thumbnail, click **`▶ watch while downloading`** during a transfer, or press **`w`** to play YouTube (`youtube-nocookie.com`) or X/Twitter (direct HTML5 `<video>`) streams uninterrupted while downloading.
-- **Multi-clip switcher:** Multi-video tweets show compact `clip 1`, `clip 2`, … chips right inside the Stream Inspector.
+- **Watch while downloading:** Click the thumbnail, click **`▶ watch while downloading`** during a transfer, or press **`w`** to play YouTube (`youtube-nocookie.com`), X/Twitter (direct HTML5 `<video>`), or Instagram Reels/Posts (Range-proxied portrait-aware HTML5 `<video>`) uninterrupted while downloading.
+- **Multi-clip switcher:** Multi-video tweets & Instagram Carousels show compact `clip 1`, `clip 2`, … chips right inside the Stream Inspector.
 - **Play downloaded files:** Click **`Play`** on any entry in **Session Downloads** to preview local `.mp4`, `.mp3`, `.m4a`, or `.gif` files directly in the browser.
-- **Cookies selector:** Optional `cookies:` dropdown in the `out:` strip (`off` by default) for NSFW or age-restricted posts.
+- **Cookies selector:** Optional `cookies:` dropdown in the `out:` strip (`off` by default) for Instagram Stories/Posts and age-restricted X & YouTube videos.
 
 ### Keyboard Shortcuts *(outside text inputs)*
 
@@ -172,37 +174,20 @@ Run `ytdl-f ui --open` to launch the local web interface on `127.0.0.1` (default
     ├── __main__.py                # `python -m ytdl_f` entrypoint
     ├── cli.py                     # Interactive CLI (`mp4`, `mp3`, `m4a`, `gif`, `config`, `doctor`, `ui`)
     ├── config.py                  # Cross-platform persistent download folder & cookies config
-    ├── engine.py                  # Core YouTube + X/Twitter yt-dlp, FFmpeg, GIF, EJS runtime & presets engine
-    ├── server.py                  # Local FastAPI backend for `ytdl-f ui` (SSE progress, port fallback, file actions)
-    └── index.html                 # Self-contained monochrome dev TUI frontend + inline media player
+    ├── engine.py                  # Core YouTube + X/Twitter + Instagram engine, presets, GIF & EJS runtime
+    ├── server.py                  # Local FastAPI backend (SSE progress, Range stream proxy, port fallback, file actions)
+    └── index.html                 # Self-contained monochrome dev TUI frontend + portrait-aware media player
 ```
-
----
-
-## Development & Releases (Maintainer Guide)
-
-### Local Editable Install
-```bash
-git clone https://github.com/Firrizq/yt-downloader.git
-cd yt-downloader
-uv tool install --editable --force .
-ytdl-f doctor
-```
-
-### Automated Releases & Homebrew Tap Sync
-Pushing a `v*` tag triggers [.github/workflows/release.yml](.github/workflows/release.yml), which:
-1. Builds and smoke-tests standalone binaries for **macOS (arm64 + x64)**, **Linux (x64)**, and **Windows (x64)**.
-2. Generates `SHA256SUMS.txt` and publishes the GitHub Release.
-3. Automatically commits the updated `Formula/ytdl-f.rb` to [`Firrizq/homebrew-tap`](https://github.com/Firrizq/homebrew-tap) when the `HOMEBREW_TAP_TOKEN` repository secret is configured.
 
 ---
 
 ## Troubleshooting
 
-- **X/Twitter says post requires login (NSFW / age-restricted):** Pass `--cookies chrome` (or `firefox`/`edge`/`safari`) in CLI, or pick a browser in the `cookies:` dropdown in `ytdl-f ui`. On Windows, if Chrome locks its cookie database, close Chrome or use `--cookies firefox`.
+- **Instagram says `login required` or `empty media response` (or when downloading Stories):** Instagram aggressively limits anonymous requests. Pass `--cookies chrome` (or `firefox`/`edge`/`safari`) in CLI, or pick a browser in the `cookies:` dropdown in `ytdl-f ui`. On Windows, if Chrome locks its cookie database, close Chrome completely or use `--cookies firefox`.
+- **X/Twitter says post requires login (NSFW / age-restricted):** Pass `--cookies chrome` (or `firefox`/`edge`/`safari`) or enable Cookies in the Web UI.
 - **macOS Homebrew says `Your Command Line Tools are too outdated`:** Update Xcode Command Line Tools (`sudo rm -rf /Library/Developer/CommandLineTools && sudo xcode-select --install`), then re-run `brew install Firrizq/tap/ytdl-f`.
 - **Windows `winget` permission error (`not permitted from an administrator context`):** Run `winget install Gyan.FFmpeg DenoLand.Deno` in a regular (non-Administrator) PowerShell window.
 - **Port `8000` already in use:** `ytdl-f ui` automatically switches to the next available port (`8001+`), or pass `--port 8080`.
-- **YouTube or X fetch stops working later:** Platforms change frequently — upgrade `ytdl-f` to pull the latest `yt-dlp` extractors.
+- **A platform stops extracting later:** YouTube, X, and Instagram change frequently — upgrade `ytdl-f` to pull the latest `yt-dlp` extractors.
 
 > **Note:** Intended strictly for personal, local use with content you have permission to download.

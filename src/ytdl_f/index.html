@@ -1409,6 +1409,20 @@
       background: #000000;
     }
 
+    .player-stage.is-portrait {
+      aspect-ratio: auto;
+      height: min(540px, 70vh);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .player-stage.is-portrait video {
+      width: auto;
+      max-width: 100%;
+      height: 100%;
+    }
+
     .player-stage.is-audio {
       aspect-ratio: auto;
       padding: 18px 16px;
@@ -1560,10 +1574,10 @@
           id="urlInput"
           class="cmd-input"
           type="url"
-          placeholder="paste youtube or x/twitter link (watch, shorts, x.com, fxtwitter)..."
+          placeholder="paste youtube, x/twitter, or instagram link (watch, shorts, x.com, reel)..."
           autocomplete="off"
           spellcheck="false"
-          aria-label="YouTube or X/Twitter video URL"
+          aria-label="YouTube, X/Twitter, or Instagram video URL"
         >
         <div class="cmd-actions">
           <button type="button" id="pasteBtn" class="btn" title="Paste URL from clipboard">Paste</button>
@@ -1587,7 +1601,7 @@
           aria-label="Download destination folder path"
         >
         <label class="path-label" for="cookiesSelect">cookies:</label>
-        <select id="cookiesSelect" class="cookies-select" title="Optional browser cookies for NSFW / age-restricted X &amp; YouTube posts">
+        <select id="cookiesSelect" class="cookies-select" title="Optional browser cookies for Instagram Stories/Posts and age-restricted X &amp; YouTube videos">
           <option value="">off</option>
           <option value="chrome">chrome</option>
           <option value="edge">edge</option>
@@ -2294,7 +2308,12 @@
           }
         };
         delete els.videoThumb.dataset.usedProxy;
-        els.videoThumb.src = clip.thumbnail || clip.thumbnail_proxy || "";
+        if (clip.prefer_thumbnail_proxy && clip.thumbnail_proxy) {
+          els.videoThumb.dataset.usedProxy = "1";
+          els.videoThumb.src = clip.thumbnail_proxy;
+        } else {
+          els.videoThumb.src = clip.thumbnail || clip.thumbnail_proxy || "";
+        }
         els.videoThumb.alt = `Thumbnail for ${clip.title || "video"}`;
 
         if (clip.has_audio === false && state.formatType === "audio") {
@@ -2328,7 +2347,17 @@
           return { kind: "youtube", key: `yt:${ytId}`, id: ytId, clip };
         }
         if (clip.preview_url && /^https?:\/\//i.test(clip.preview_url)) {
-          return { kind: "stream", key: `stream:${clip.preview_url}`, url: clip.preview_url, clip };
+          const srcUrl =
+            clip.prefer_preview_proxy && clip.preview_proxy
+              ? clip.preview_proxy
+              : clip.preview_url;
+          return {
+            kind: "stream",
+            key: `stream:${clip.preview_url}`,
+            url: srcUrl,
+            fallbackUrl: clip.preview_proxy || null,
+            clip,
+          };
         }
         return null;
       }
@@ -2346,7 +2375,7 @@
 
       function closePlayer() {
         els.playerStage.replaceChildren();
-        els.playerStage.classList.remove("is-audio");
+        els.playerStage.classList.remove("is-audio", "is-portrait");
         els.playerPane.hidden = true;
         state.playerKey = null;
         syncWatchButtons();
@@ -2363,6 +2392,7 @@
           return;
         }
 
+        els.playerStage.classList.remove("is-audio", "is-portrait");
         if (target.kind === "youtube") {
           const iframe = document.createElement("iframe");
           iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(target.id)}?autoplay=1&rel=0`;
@@ -2372,7 +2402,6 @@
           iframe.allowFullscreen = true;
           iframe.referrerPolicy = "strict-origin-when-cross-origin";
           els.playerModeTag.textContent = "youtube";
-          els.playerStage.classList.remove("is-audio");
           els.playerStage.replaceChildren(iframe);
         } else {
           const video = document.createElement("video");
@@ -2382,8 +2411,21 @@
           video.playsInline = true;
           video.loop = Boolean(clip.is_gif);
           video.setAttribute("referrerpolicy", "no-referrer");
-          els.playerModeTag.textContent = clip.is_gif ? "x · gif" : "x · stream";
-          els.playerStage.classList.remove("is-audio");
+          if (target.fallbackUrl && target.url !== target.fallbackUrl) {
+            video.onerror = () => {
+              if (!video.dataset.usedProxy) {
+                video.dataset.usedProxy = "1";
+                video.src = target.fallbackUrl;
+              }
+            };
+          }
+          const isIg = clip.platform === "instagram";
+          els.playerModeTag.textContent = clip.is_gif
+            ? "x · gif"
+            : (isIg ? "instagram · stream" : "x · stream");
+          if (clip.is_portrait) {
+            els.playerStage.classList.add("is-portrait");
+          }
           els.playerStage.replaceChildren(video);
         }
 
@@ -2426,6 +2468,7 @@
         els.playerTitle.textContent = item.filename || item.title || "Downloaded media";
         els.playerExternalLink.hidden = true;
 
+        els.playerStage.classList.remove("is-portrait");
         els.playerStage.classList.toggle("is-audio", isAudio);
         els.playerStage.replaceChildren(node);
         els.playerPane.hidden = false;

@@ -1,4 +1,4 @@
-"""Core yt-dlp / FFmpeg media inspection and download engine for YouTube & X (Twitter)."""
+"""Core yt-dlp / FFmpeg media inspection and download engine for YouTube, X (Twitter) & Instagram."""
 
 from __future__ import annotations
 
@@ -7,11 +7,13 @@ import os
 import platform
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
 import threading
 import time
 import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any, Callable, Literal
 
@@ -28,7 +30,7 @@ except ImportError:  # pragma: no cover
     yt_dlp = None  # type: ignore[assignment]
 
 
-PlatformName = Literal["youtube", "twitter", "other"]
+PlatformName = Literal["youtube", "twitter", "instagram", "other"]
 
 VIDEO_TIERS: list[tuple[int, str, str]] = [
     (2160, "2160p (4K)", "4K UHD"),
@@ -73,8 +75,27 @@ TWITTER_HOSTS = {
     "www.twittpr.com",
 }
 
+INSTAGRAM_HOSTS = {
+    "instagram.com",
+    "www.instagram.com",
+    "m.instagram.com",
+    "ddinstagram.com",
+    "www.ddinstagram.com",
+    "instagramez.com",
+    "www.instagramez.com",
+    "kkinstagram.com",
+    "www.kkinstagram.com",
+    "vxinstagram.com",
+    "www.vxinstagram.com",
+    "eeinstagram.com",
+    "www.eeinstagram.com",
+}
+
 TWITTER_TRACKING_PARAMS = {"s", "t", "ref_src", "ref_url", "cxt", "cn", "ref"}
+INSTAGRAM_TRACKING_PARAMS = {"igsh", "igshid", "img_index", "fbclid"}
 TCO_LINK_RE = re.compile(r"https?://t\.co/\S+", re.IGNORECASE)
+HASHTAG_TAIL_RE = re.compile(r"(?:\s+#\w+){3,}\s*$")
+GENERIC_IG_TITLE_RE = re.compile(r"^(?:video|reel|post|story)\s+by\s+", re.IGNORECASE)
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 WINDOWS_RESERVED_NAMES = {
     "CON",
@@ -102,7 +123,7 @@ def strip_ansi(text: str) -> str:
 
 
 def detect_platform(url: str) -> PlatformName:
-    """Identify whether a URL targets YouTube, X/Twitter, or another site."""
+    """Identify whether a URL targets YouTube, X/Twitter, Instagram, or another site."""
     try:
         host = (urllib.parse.urlparse((url or "").strip()).hostname or "").lower()
     except Exception:
@@ -111,7 +132,17 @@ def detect_platform(url: str) -> PlatformName:
         return "youtube"
     if host in TWITTER_HOSTS or host.endswith(".twitter.com") or host.endswith(".x.com"):
         return "twitter"
+    if host in INSTAGRAM_HOSTS or host.endswith(".instagram.com"):
+        return "instagram"
     return "other"
+
+
+def is_instagram_story_url(url: str) -> bool:
+    try:
+        parsed = urllib.parse.urlparse(url)
+        return detect_platform(url) == "instagram" and parsed.path.lower().startswith("/stories/")
+    except Exception:
+        return False
 
 
 def clean_ytdlp_error(exc: Exception | str) -> str:
@@ -119,6 +150,20 @@ def clean_ytdlp_error(exc: Exception | str) -> str:
     raw = strip_ansi(str(exc))
     raw = re.sub(r"^ERROR:\s*(\[[^\]]+\]\s*[^:]+:\s*)?", "", raw, flags=re.IGNORECASE)
     lower = raw.lower()
+
+    # Instagram specific errors
+    if "empty media response" in lower or ("instagram" in lower and ("login required" in lower or "rate-limit reached" in lower)):
+        return (
+            "Instagram requires login or rate-limited this request. "
+            "Pass `--cookies chrome` (or firefox/edge/safari), or pick a browser in the Web UI's cookies selector."
+        )
+    if "there is no video in this post" in lower or ("instagram" in lower and "no video" in lower):
+        return "This Instagram post contains photos only — no downloadable video stream was found."
+    if "you need to log in to access this content" in lower or ("instagram" in lower and "private" in lower):
+        return (
+            "This Instagram post/story is private or login-gated. "
+            "Pass `--cookies chrome` (or firefox/edge/safari) using an account that follows this profile."
+        )
 
     # Twitter / X specific errors
     if "no video could be found in this tweet" in lower or "there's no video in this tweet" in lower:
@@ -288,11 +333,81 @@ def clean_tweet_title(raw_title: str | None, uploader_id: str | None = None, twe
     return "X Video"
 
 
-def validate_media_url(url: str) -> str:
-    """Validate that the supplied string is a safe public http(s) URL and normalize X/Twitter mirrors."""
+def clean_instagram_title(
+    raw_title: str | None,
+    description: str | None = None,
+    uploader_id: str | None = None,
+    shortcode: str | None = None,
+) -> str:
+    """Extract a clean caption title for Instagram Reels/Posts, avoiding generic 'Video by ...' titles."""
+    caption = ""
+    if description:
+        for line in str(description).splitlines():
+            line_clean = HASHTAG_TAIL_RE.sub("", line).strip()
+            line_clean = re.sub(r"\s+", " ", line_clean).strip(" -–—|·")
+            if line_clean and not line_clean.startswith("#"):
+                caption = line_clean
+                break
+
+    title_clean = re.sub(r"\s+", " ", raw_title or "").strip()
+    if caption and (not title_clean or GENERIC_IG_TITLE_RE.match(title_clean)):
+        chosen = caption
+    elif title_clean and not GENERIC_IG_TITLE_RE.match(title_clean):
+        chosen = HASHTAG_TAIL_RE.sub("", title_clean).strip() or title_clean
+    elif caption:
+        chosen = caption
+    elif uploader_id and shortcode:
+        chosen = f"@{uploader_id} - {shortcode}"
+    elif uploader_id:
+        chosen = f"@{uploader_id} reel"
+    elif shortcode:
+        chosen = f"Instagram {shortcode}"
+    else:
+        chosen = "Instagram Video"
+
+    if len(chosen) > 90:
+        chosen = chosen[:89].rstrip(" ,;:-") + "…"
+    return chosen
+
+
+def _resolve_instagram_share_url(url: str) -> str:
+    """Safely resolve mobile Instagram `/share/reel/...` or `/share/p/...` redirects to canonical URLs."""
+    parsed = urllib.parse.urlparse(url)
+    if not parsed.path.lower().startswith("/share/"):
+        return url
+
+    try:
+        infos = socket.getaddrinfo(parsed.hostname, 443, type=socket.SOCK_STREAM)
+        for info_item in infos:
+            ip = ipaddress.ip_address(info_item[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+                return url
+
+        req = urllib.request.Request(
+            url,
+            method="HEAD",
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            final_url = resp.geturl()
+        final_parsed = urllib.parse.urlparse(final_url)
+        if (
+            final_parsed.scheme == "https"
+            and (final_parsed.hostname or "").lower() in INSTAGRAM_HOSTS
+            and not final_parsed.path.lower().startswith("/share/")
+            and "/accounts/login" not in final_parsed.path.lower()
+        ):
+            return urllib.parse.urlunparse(("https", "www.instagram.com", final_parsed.path, "", "", ""))
+    except Exception:
+        pass
+    return url
+
+
+def validate_media_url(url: str, *, resolve_redirects: bool = False) -> str:
+    """Validate public http(s) URL and normalize X/Twitter & Instagram mirror/share links."""
     cleaned = (url or "").strip()
     if not cleaned:
-        raise ValueError("Please provide a YouTube or X/Twitter video URL.")
+        raise ValueError("Please provide a YouTube, X/Twitter, or Instagram video URL.")
     if len(cleaned) > 2048:
         raise ValueError("URL is too long.")
 
@@ -302,7 +417,7 @@ def validate_media_url(url: str) -> str:
     hostname = (parsed.hostname or "").lower()
     if not hostname or "." not in hostname:
         raise ValueError(
-            "Please provide a valid web URL (e.g. https://www.youtube.com/watch?v=... or https://x.com/...)."
+            "Please provide a valid web URL (YouTube, X/Twitter, or Instagram)."
         )
 
     if hostname in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or hostname.endswith(".local"):
@@ -314,7 +429,7 @@ def validate_media_url(url: str) -> str:
     except ValueError:
         pass
 
-    # Normalize Twitter/X mirror domains (vxtwitter, fxtwitter, fixupx, mobile.twitter, etc.) -> https://x.com
+    # Normalize Twitter/X mirror domains -> https://x.com
     if hostname in TWITTER_HOSTS:
         query_pairs = urllib.parse.parse_qsl(parsed.query, keep_blank_values=False)
         filtered_query = [
@@ -322,7 +437,7 @@ def validate_media_url(url: str) -> str:
             for k, v in query_pairs
             if k.lower() not in TWITTER_TRACKING_PARAMS and not k.lower().startswith("utm_")
         ]
-        normalized = urllib.parse.urlunparse(
+        return urllib.parse.urlunparse(
             (
                 "https",
                 "x.com",
@@ -332,6 +447,27 @@ def validate_media_url(url: str) -> str:
                 "",
             )
         )
+
+    # Normalize Instagram mirror domains (ddinstagram, kkinstagram, etc.) -> https://www.instagram.com
+    if hostname in INSTAGRAM_HOSTS:
+        query_pairs = urllib.parse.parse_qsl(parsed.query, keep_blank_values=False)
+        filtered_query = [
+            (k, v)
+            for k, v in query_pairs
+            if k.lower() not in INSTAGRAM_TRACKING_PARAMS and not k.lower().startswith("utm_")
+        ]
+        normalized = urllib.parse.urlunparse(
+            (
+                "https",
+                "www.instagram.com",
+                parsed.path,
+                "",
+                urllib.parse.urlencode(filtered_query),
+                "",
+            )
+        )
+        if resolve_redirects and parsed.path.lower().startswith("/share/"):
+            return _resolve_instagram_share_url(normalized)
         return normalized
 
     return cleaned
@@ -647,6 +783,32 @@ def _is_twitter_entry(info: dict[str, Any], url: str = "") -> bool:
     return "twitter" in ext or detect_platform(info.get("webpage_url") or url) == "twitter"
 
 
+def _is_instagram_entry(info: dict[str, Any], url: str = "") -> bool:
+    ext = str(info.get("extractor_key") or info.get("extractor") or "").lower()
+    return "instagram" in ext or detect_platform(info.get("webpage_url") or url) == "instagram"
+
+
+def _instagram_content_label(info: dict[str, Any], source_url: str) -> str:
+    url = (info.get("webpage_url") or source_url or "").lower()
+    if "/stories/" in url:
+        return "Instagram · Story"
+    if "/reel/" in url or "/reels/" in url:
+        return "Instagram · Reel"
+    return "Instagram · Post"
+
+
+def _is_portrait_entry(info: dict[str, Any]) -> bool:
+    w = info.get("width")
+    h = info.get("height")
+    if w and h:
+        return int(h) > int(w)
+    for fmt in info.get("formats") or []:
+        fw, fh = fmt.get("width"), fmt.get("height")
+        if fw and fh:
+            return int(fh) > int(fw)
+    return False
+
+
 def _detect_silent_gif(info: dict[str, Any], is_twitter: bool) -> tuple[bool, bool]:
     """Return (is_gif, has_audio) for a media entry."""
     formats = info.get("formats") or []
@@ -662,7 +824,7 @@ def _detect_silent_gif(info: dict[str, Any], is_twitter: bool) -> tuple[bool, bo
         f.get("acodec") not in ("none",)
         and (
             f.get("acodec") is not None
-            or (is_twitter and (f.get("ext") or "").lower() == "mp4" and "/tweet_video/" not in str(f.get("url") or ""))
+            or ((f.get("ext") or "").lower() == "mp4" and "/tweet_video/" not in str(f.get("url") or ""))
         )
         for f in formats
     )
@@ -671,9 +833,9 @@ def _detect_silent_gif(info: dict[str, Any], is_twitter: bool) -> tuple[bool, bo
     return False, True
 
 
-def _pick_preview_stream_url(info: dict[str, Any], is_twitter: bool) -> str | None:
+def _pick_preview_stream_url(info: dict[str, Any], *, is_twitter: bool, is_instagram: bool) -> str | None:
     """Pick a direct progressive HTTPS MP4 stream URL for inline HTML5 Watch-While-Downloading."""
-    if not is_twitter:
+    if not (is_twitter or is_instagram):
         return None
     formats = info.get("formats") or []
     progressive_mp4 = [
@@ -683,6 +845,7 @@ def _pick_preview_stream_url(info: dict[str, Any], is_twitter: bool) -> str | No
         and (f.get("protocol") or "").lower() in ("https", "http")
         and f.get("url")
         and f.get("vcodec") != "none"
+        and (is_twitter or f.get("acodec") != "none")
     ]
     if not progressive_mp4:
         return None
@@ -833,11 +996,112 @@ def _build_twitter_video_presets(
     return presets
 
 
+def _build_instagram_video_presets(
+    info: dict[str, Any],
+    ffmpeg_installed: bool,
+    ref_audio_bytes: int,
+) -> list[dict[str, Any]]:
+    """Build deduplicated video presets for Instagram Reels, Posts & Stories (DASH + progressive)."""
+    formats = info.get("formats") or []
+    duration = float(info.get("duration") or 0)
+
+    tier_candidates: dict[int, list[dict[str, Any]]] = {}
+    for fmt in formats:
+        ext = (fmt.get("ext") or "").lower()
+        if ext in ("mhtml", "jpg", "jpeg", "webp", "png"):
+            continue
+        if fmt.get("vcodec") == "none":
+            continue
+        if fmt.get("vcodec") is None and ext not in ("mp4", "mov", "webm"):
+            continue
+        res_key, _, _ = _twitter_resolution_label(fmt.get("width"), fmt.get("height"))
+        tier_candidates.setdefault(res_key, []).append(fmt)
+
+    presets: list[dict[str, Any]] = []
+    for res_key in sorted(tier_candidates.keys(), reverse=True):
+        candidates = tier_candidates[res_key]
+
+        def ig_rank(f: dict[str, Any]) -> tuple[int, int, int, int, float]:
+            proto = (f.get("protocol") or "").lower()
+            is_https = 1 if proto in ("https", "http") else 0
+            vc = (f.get("vcodec") or "").lower()
+            is_h264 = 1 if (vc.startswith("avc") or "h264" in vc or not vc) else 0
+            has_aud = 1 if f.get("acodec") not in (None, "none") else 0
+            is_mp4 = 1 if (f.get("ext") or "").lower() == "mp4" else 0
+            tbr = float(f.get("tbr") or f.get("vbr") or 0)
+            return (is_https, is_h264, is_mp4, has_aud, tbr)
+
+        chosen = max(candidates, key=ig_rank)
+        _, label, badge = _twitter_resolution_label(chosen.get("width"), chosen.get("height"))
+        fmt_has_audio = chosen.get("acodec") not in ("none",) and (
+            chosen.get("acodec") is not None or (chosen.get("ext") or "").lower() == "mp4" and not ref_audio_bytes
+        )
+        # DASH video-only streams explicitly have acodec == "none"
+        is_dash_video = chosen.get("acodec") == "none"
+        vid_bytes = _estimate_format_bytes(chosen, duration)
+        total_bytes = (
+            (vid_bytes + (ref_audio_bytes or 0) if is_dash_video else vid_bytes)
+            if vid_bytes is not None
+            else None
+        )
+        dims = (
+            f"{chosen.get('width')}x{chosen.get('height')}"
+            if chosen.get("width") and chosen.get("height")
+            else ""
+        )
+        codec_parts = [f"{_codec_label(chosen.get('vcodec'))} + AAC"]
+        if dims:
+            codec_parts.append(dims)
+
+        preset_id = str(res_key) if res_key > 0 else "best"
+        presets.append(
+            {
+                "id": preset_id,
+                "resolution": preset_id,
+                # For progressive muxed streams we can pin exact format_id; for DASH let resolution-sort merge cleanly
+                "format_id": "" if is_dash_video else str(chosen.get("format_id") or ""),
+                "height": int(chosen.get("height") or res_key),
+                "label": label,
+                "badge": badge,
+                "container": "MP4",
+                "codec": " · ".join(codec_parts),
+                "fps": int(round(chosen["fps"])) if chosen.get("fps") and chosen["fps"] >= 48 else None,
+                "estimated_bytes": total_bytes,
+                "estimated_mb": round(total_bytes / (1024 * 1024), 1) if total_bytes else None,
+                "estimated_size": f"~{format_bytes(total_bytes)}" if total_bytes else "Size varies",
+                "requires_ffmpeg": is_dash_video,
+                "ffmpeg_ready": ffmpeg_installed or (not is_dash_video),
+            }
+        )
+
+    if not presets:
+        presets.append(
+            {
+                "id": "best",
+                "resolution": "best",
+                "format_id": "",
+                "height": info.get("height") or 0,
+                "label": "Best Available",
+                "badge": "AUTO",
+                "container": "MP4",
+                "codec": "H.264 + AAC",
+                "fps": None,
+                "estimated_bytes": None,
+                "estimated_mb": None,
+                "estimated_size": "Size varies",
+                "requires_ffmpeg": True,
+                "ffmpeg_ready": ffmpeg_installed,
+            }
+        )
+    return presets
+
+
 def build_quality_presets(
     info: dict[str, Any],
     ffmpeg_installed: bool,
     *,
     is_twitter: bool = False,
+    is_instagram: bool = False,
     is_gif: bool = False,
     has_audio: bool = True,
 ) -> dict[str, list[dict[str, Any]]]:
@@ -868,6 +1132,12 @@ def build_quality_presets(
 
     if is_twitter:
         video_presets = _build_twitter_video_presets(info, ffmpeg_installed=ffmpeg_installed, is_gif=is_gif)
+    elif is_instagram:
+        video_presets = _build_instagram_video_presets(
+            info,
+            ffmpeg_installed=ffmpeg_installed,
+            ref_audio_bytes=ref_audio_bytes or 0,
+        )
     else:
         tier_candidates: dict[int, list[dict[str, Any]]] = {}
         for fmt in formats:
@@ -1067,17 +1337,27 @@ def _normalize_entry(
     clip_index: int = 1,
     parent_info: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Normalize a single yt-dlp info dict (YouTube or X/Twitter clip) into our unified schema."""
+    """Normalize a single yt-dlp info dict (YouTube, X/Twitter, or Instagram) into our unified schema."""
     is_twitter = _is_twitter_entry(entry, source_url) or (
         parent_info is not None and _is_twitter_entry(parent_info, source_url)
     )
-    platform_name: PlatformName = "twitter" if is_twitter else detect_platform(entry.get("webpage_url") or source_url)
+    is_instagram = (not is_twitter) and (
+        _is_instagram_entry(entry, source_url)
+        or (parent_info is not None and _is_instagram_entry(parent_info, source_url))
+    )
+    if is_twitter:
+        platform_name: PlatformName = "twitter"
+    elif is_instagram:
+        platform_name = "instagram"
+    else:
+        platform_name = detect_platform(entry.get("webpage_url") or source_url)
 
     is_gif, has_audio = _detect_silent_gif(entry, is_twitter=is_twitter)
     presets = build_quality_presets(
         entry,
         ffmpeg_installed=ffmpeg_installed,
         is_twitter=is_twitter,
+        is_instagram=is_instagram,
         is_gif=is_gif,
         has_audio=has_audio,
     )
@@ -1090,11 +1370,23 @@ def _normalize_entry(
         if thumbnail_url
         else None
     )
-    preview_url = _pick_preview_stream_url(entry, is_twitter=is_twitter)
+    preview_url = _pick_preview_stream_url(entry, is_twitter=is_twitter, is_instagram=is_instagram)
+    preview_proxy = (
+        f"/api/stream-preview?url={urllib.parse.quote(preview_url, safe='')}"
+        if preview_url
+        else None
+    )
 
     uploader = entry.get("uploader") or (parent_info or {}).get("uploader") or ""
-    uploader_id = entry.get("uploader_id") or (parent_info or {}).get("uploader_id") or ""
+    uploader_id = (
+        entry.get("uploader_id")
+        or entry.get("channel")
+        or (parent_info or {}).get("uploader_id")
+        or (parent_info or {}).get("channel")
+        or ""
+    )
     raw_title = entry.get("title") or (parent_info or {}).get("title") or ""
+    description = entry.get("description") or (parent_info or {}).get("description") or ""
     item_id = str(entry.get("id") or (parent_info or {}).get("id") or "")
 
     if is_twitter:
@@ -1106,6 +1398,28 @@ def _normalize_entry(
         else:
             channel_name = uploader or "X User"
         extractor_label = "X / Twitter"
+    elif is_instagram:
+        handle = (
+            entry.get("channel")
+            or entry.get("uploader_id")
+            or (parent_info or {}).get("channel")
+            or (parent_info or {}).get("uploader_id")
+            or ""
+        ).lstrip("@")
+        title = clean_instagram_title(
+            raw_title,
+            description=description,
+            uploader_id=handle,
+            shortcode=item_id,
+        )
+        if uploader and handle and uploader.lower() != handle.lower():
+            channel_name = f"{uploader} (@{handle})"
+        elif handle:
+            channel_name = f"@{handle}"
+        else:
+            channel_name = uploader or "Instagram User"
+        extractor_label = _instagram_content_label(entry, source_url)
+        uploader_id = handle
     else:
         title = raw_title or "Untitled Video"
         channel_name = entry.get("channel") or uploader or "Unknown Channel"
@@ -1124,13 +1438,18 @@ def _normalize_entry(
         "duration_formatted": format_duration(duration_sec),
         "view_count": entry.get("view_count"),
         "like_count": entry.get("like_count") or (parent_info or {}).get("like_count"),
+        "comment_count": entry.get("comment_count") or (parent_info or {}).get("comment_count"),
         "repost_count": entry.get("repost_count") or (parent_info or {}).get("repost_count"),
         "upload_date": entry.get("upload_date") or (parent_info or {}).get("upload_date"),
         "webpage_url": entry.get("webpage_url") or (parent_info or {}).get("webpage_url") or source_url,
         "extractor": extractor_label,
         "thumbnail": thumbnail_url,
         "thumbnail_proxy": thumbnail_proxy,
+        "prefer_thumbnail_proxy": is_instagram,
         "preview_url": preview_url,
+        "preview_proxy": preview_proxy,
+        "prefer_preview_proxy": is_instagram,
+        "is_portrait": _is_portrait_entry(entry),
         "has_audio": has_audio,
         "is_gif": is_gif,
         "formats": presets,
@@ -1138,16 +1457,23 @@ def _normalize_entry(
 
 
 def extract_video_info(url: str, cookies_browser: str | None = None) -> dict[str, Any]:
-    """Fetch metadata and deduplicated quality presets for YouTube or X/Twitter URLs."""
-    clean_url = validate_media_url(url)
+    """Fetch metadata and deduplicated quality presets for YouTube, X/Twitter, or Instagram URLs."""
+    clean_url = validate_media_url(url, resolve_redirects=True)
     if yt_dlp is None:
         raise RuntimeError("yt-dlp Python package is not installed.")
 
     url_platform = detect_platform(clean_url)
+    effective_cookies = resolve_cookies_browser(cookies_browser)
+    if is_instagram_story_url(clean_url) and not effective_cookies:
+        raise RuntimeError(
+            "Instagram Stories require login cookies. "
+            "Pass `--cookies chrome` (or firefox/edge/safari), or pick a browser in the Web UI's cookies selector."
+        )
+
     opts = base_ydl_opts(cookies_browser=cookies_browser)
     opts["skip_download"] = True
-    # Allow multi-video tweets (2-4 clips) while keeping YouTube playlists disabled
-    if url_platform == "twitter":
+    # Allow multi-video tweets and Instagram carousels while keeping YouTube playlists disabled
+    if url_platform in ("twitter", "instagram"):
         opts["noplaylist"] = False
 
     try:
@@ -1161,15 +1487,24 @@ def extract_video_info(url: str, cookies_browser: str | None = None) -> dict[str
 
     ffmpeg_installed = bool(shutil.which("ffmpeg"))
     is_twitter = url_platform == "twitter" or _is_twitter_entry(info, clean_url)
+    is_instagram = (not is_twitter) and (url_platform == "instagram" or _is_instagram_entry(info, clean_url))
 
     if info.get("_type") == "playlist":
         entries = [e for e in (info.get("entries") or []) if isinstance(e, dict)]
-        if not is_twitter:
+        if not (is_twitter or is_instagram):
             raise RuntimeError(
                 "Playlist URLs are not supported in bulk mode. Please provide an individual video URL."
             )
-        if not entries:
-            raise RuntimeError("This X/Twitter post does not contain any downloadable videos.")
+        # Filter out photo-only slides in mixed Instagram carousels
+        video_entries = [
+            e
+            for e in entries
+            if (e.get("formats") or e.get("url"))
+            and (e.get("ext") or "").lower() not in ("jpg", "jpeg", "png", "webp")
+        ]
+        if not video_entries:
+            site = "Instagram post" if is_instagram else "X/Twitter post"
+            raise RuntimeError(f"This {site} does not contain any downloadable videos.")
 
         clips = [
             _normalize_entry(
@@ -1179,7 +1514,7 @@ def extract_video_info(url: str, cookies_browser: str | None = None) -> dict[str
                 clip_index=idx,
                 parent_info=info,
             )
-            for idx, entry in enumerate(entries, start=1)
+            for idx, entry in enumerate(video_entries, start=1)
         ]
         primary = dict(clips[0])
         primary["is_multi_clip"] = len(clips) > 1
@@ -1256,8 +1591,8 @@ def download_media(
     format_id: str | None = None,
     cookies_browser: str | None = None,
 ) -> dict[str, Any]:
-    """Download video, audio, or animated GIF from YouTube or X/Twitter with live progress callbacks."""
-    clean_url = validate_media_url(url)
+    """Download video, audio, or animated GIF from YouTube, X/Twitter, or Instagram with live progress callbacks."""
+    clean_url = validate_media_url(url, resolve_redirects=True)
     if yt_dlp is None:
         raise RuntimeError("yt-dlp is not installed.")
 
@@ -1265,6 +1600,12 @@ def download_media(
     refresh_windows_path()
     ffmpeg_installed = bool(shutil.which("ffmpeg"))
     url_platform = detect_platform(clean_url)
+
+    if is_instagram_story_url(clean_url) and not resolve_cookies_browser(cookies_browser):
+        raise RuntimeError(
+            "Instagram Stories require login cookies. "
+            "Pass `--cookies chrome` (or firefox/edge/safari), or pick a browser in the Web UI's cookies selector."
+        )
 
     fmt_norm = format_type.strip().lower()
     q_clean = (quality or "").strip().lower()
@@ -1435,9 +1776,9 @@ def download_media(
     opts["progress_hooks"] = [progress_hook]
     opts["postprocessor_hooks"] = [postprocessor_hook]
 
-    # Target specific clip inside a multi-video tweet when requested
+    # Target specific clip inside a multi-video tweet or Instagram carousel when requested
     clip_suffix = ""
-    if url_platform == "twitter":
+    if url_platform in ("twitter", "instagram"):
         opts["noplaylist"] = False
         target_clip = clip_index if (clip_index and clip_index >= 1) else 1
         opts["playlist_items"] = str(target_clip)
@@ -1596,14 +1937,34 @@ def download_media(
 
             resolved_path = resolved_path.resolve()
 
-            # Build clean human-readable filename (strips t.co links on Twitter posts)
+            # Build clean human-readable filename (handles Twitter t.co links & Instagram @handle prefixes)
             is_tw = url_platform == "twitter" or (isinstance(info, dict) and _is_twitter_entry(info, clean_url))
+            is_ig = (not is_tw) and (
+                url_platform == "instagram" or (isinstance(info, dict) and _is_instagram_entry(info, clean_url))
+            )
             raw_title = (info or {}).get("title") or resolved_path.stem
             if is_tw:
                 display_title = clean_tweet_title(
                     raw_title,
                     uploader_id=(info or {}).get("uploader_id"),
                     tweet_id=str((info or {}).get("id") or ""),
+                )
+            elif is_ig:
+                ig_handle = (
+                    (info or {}).get("channel")
+                    or (info or {}).get("uploader_id")
+                    or ""
+                ).lstrip("@")
+                ig_caption = clean_instagram_title(
+                    raw_title,
+                    description=(info or {}).get("description"),
+                    uploader_id=ig_handle,
+                    shortcode=str((info or {}).get("id") or ""),
+                )
+                display_title = (
+                    f"@{ig_handle} - {ig_caption}"
+                    if (ig_handle and not ig_caption.lower().startswith(f"@{ig_handle.lower()}"))
+                    else ig_caption
                 )
             else:
                 display_title = raw_title
@@ -1623,7 +1984,7 @@ def download_media(
                 gif_dest = (dest_dir / f"{safe_stem}.gif").resolve()
                 resolved_path = _convert_mp4_to_gif(resolved_path, gif_dest)
             else:
-                if is_tw:
+                if is_tw or is_ig:
                     res_tag = f" ({q_clean}p)" if (not is_audio and q_clean.isdigit()) else ""
                     desired_stem = sanitize_filename(f"{display_title}{clip_suffix}{res_tag}")
                 else:
@@ -1652,7 +2013,7 @@ def download_media(
                 "format_type": "gif" if is_gif_export else ("audio" if is_audio else "video"),
                 "quality": quality_label,
                 "title": display_title,
-                "platform": "twitter" if is_tw else url_platform,
+                "platform": "twitter" if is_tw else ("instagram" if is_ig else url_platform),
                 "download_url": f"/api/file/{urllib.parse.quote(resolved_path.name, safe='')}",
             }
             emit(result)

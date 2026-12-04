@@ -1,4 +1,4 @@
-"""Interactive monochrome CLI for ytdl-f (YouTube + X / Twitter)."""
+"""Interactive monochrome CLI for ytdl-f (YouTube + X / Twitter + Instagram)."""
 
 from __future__ import annotations
 
@@ -242,7 +242,7 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
         _row("js-runtime", False, "no deno or node found in PATH", None)
 
     print()
-    print(f"  {dim('platforms       :')} YouTube · X (Twitter)")
+    print(f"  {dim('platforms       :')} YouTube · X (Twitter) · Instagram")
     print(f"  {dim('download_dir    :')} {cfg['download_dir']}")
     print(f"  {dim('cookies_browser :')} {cfg['cookies_browser'] or 'off'}")
     print(f"  {dim('config_file     :')} {get_config_path()}")
@@ -289,7 +289,8 @@ def _select_clips(
         return [clips[0]]
 
     print()
-    print(f"  {bold(f'This X/Twitter post contains {len(clips)} videos:')}")
+    site_label = "Instagram carousel" if info.get("platform") == "instagram" else "X/Twitter post"
+    print(f"  {bold(f'This {site_label} contains {len(clips)} videos:')}")
     for clip in clips:
         idx = clip["clip_index"]
         top_preset = (clip.get("formats", {}).get("mp4") or [{}])[0]
@@ -611,16 +612,17 @@ def build_parser() -> argparse.ArgumentParser:
     browsers_list = ", ".join(SUPPORTED_COOKIE_BROWSERS)
     parser = argparse.ArgumentParser(
         prog="ytdl-f",
-        description="Fast local YouTube & X (Twitter) video/audio downloader CLI (+ optional local web UI).",
+        description="Fast local YouTube, X (Twitter) & Instagram video/audio downloader CLI (+ local web UI).",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "examples:\n"
             "  ytdl-f mp4 https://www.youtube.com/watch?v=aqz-KE-bpKQ\n"
             "  ytdl-f mp4 https://x.com/user/status/1234567890\n"
-            "  ytdl-f mp4 https://x.com/user/status/1234567890 --clip all\n"
+            "  ytdl-f mp4 https://www.instagram.com/reel/CODE/\n"
+            "  ytdl-f mp4 https://www.instagram.com/p/CODE/ --clip all\n"
             "  ytdl-f gif https://x.com/user/status/1234567890\n"
-            "  ytdl-f mp3 https://youtu.be/dQw4w9WgXcQ\n"
-            "  ytdl-f m4a https://x.com/user/status/1234567890 --cookies chrome\n"
+            "  ytdl-f mp3 https://www.instagram.com/reel/CODE/\n"
+            "  ytdl-f mp4 https://www.instagram.com/stories/user/123/ --cookies chrome\n"
             "  ytdl-f config\n"
             "  ytdl-f doctor\n"
             "  ytdl-f ui --open\n"
@@ -636,13 +638,13 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
     for mode, help_text in (
-        ("mp4", "Download YouTube or X/Twitter video as MP4 (interactive quality picker)"),
+        ("mp4", "Download YouTube, X/Twitter, or Instagram video as MP4 (interactive quality picker)"),
         ("mp3", "Extract audio as MP3 with cover art & metadata"),
         ("m4a", "Download original M4A audio with cover art & metadata"),
-        ("gif", "Export an X/Twitter GIF or short clip as a looping animated .gif"),
+        ("gif", "Export a Twitter GIF or short Reel/clip as a looping animated .gif"),
     ):
         p = sub.add_parser(mode, help=help_text)
-        p.add_argument("url", help="YouTube or X/Twitter URL (supports x.com, twitter.com, fxtwitter, vxtwitter)")
+        p.add_argument("url", help="YouTube, X/Twitter, or Instagram URL (supports reels, posts, carousels, mirrors)")
         p.add_argument("-o", "--out", help="Override output folder for this download")
         p.add_argument(
             "-q",
@@ -651,7 +653,7 @@ def build_parser() -> argparse.ArgumentParser:
         )
         p.add_argument(
             "--clip",
-            help="For multi-video X/Twitter posts: clip number (1-4) or 'all'",
+            help="For multi-video tweets or Instagram carousels: clip number (1-N) or 'all'",
         )
         p.add_argument(
             "--cookies",

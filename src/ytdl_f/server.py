@@ -9,6 +9,7 @@ import json
 import mimetypes
 import os
 import platform
+import re
 import socket
 import subprocess
 import sys
@@ -139,6 +140,103 @@ async def api_thumbnail(url: str = Query(..., min_length=8, max_length=2048)) ->
         content=data,
         media_type=media_type,
         headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+ALLOWED_PREVIEW_HOST_SUFFIXES: tuple[str, ...] = (
+    ".cdninstagram.com",
+    ".fbcdn.net",
+    "video.twimg.com",
+)
+
+
+def _is_allowed_preview_host(hostname: str) -> bool:
+    host = (hostname or "").lower()
+    return any(
+        host == suffix.lstrip(".") or host.endswith(suffix)
+        for suffix in ALLOWED_PREVIEW_HOST_SUFFIXES
+    )
+
+
+@app.get("/api/stream-preview")
+async def api_stream_preview(
+    request: Request,
+    url: str = Query(..., min_length=8, max_length=4096),
+) -> StreamingResponse:
+    """SSRF-safe HTTP Range-forwarding media proxy for Instagram/X inline Watch-While-Downloading."""
+    try:
+        validated = validate_media_url(url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    parsed = urllib.parse.urlparse(validated)
+    hostname = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or not _is_allowed_preview_host(hostname):
+        raise HTTPException(status_code=403, detail="Host is not allowed for inline stream preview.")
+
+    def _open_upstream():
+        try:
+            infos = socket.getaddrinfo(hostname, 443, type=socket.SOCK_STREAM)
+            for info_item in infos:
+                ip = ipaddress.ip_address(info_item[4][0])
+                if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+                    raise HTTPException(status_code=403, detail="Blocked private stream address.")
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail="Could not resolve media stream host.") from exc
+
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Accept": "*/*",
+        }
+        range_hdr = request.headers.get("range")
+        if range_hdr and re.fullmatch(r"bytes=\d*-\d*", range_hdr.strip()):
+            headers["Range"] = range_hdr.strip()
+
+        req = urllib.request.Request(validated, headers=headers)
+        try:
+            resp = urllib.request.urlopen(req, timeout=12)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail="Could not load inline stream preview.") from exc
+
+        content_type = (resp.headers.get("Content-Type") or "video/mp4").split(";")[0].strip()
+        if not (content_type.startswith("video/") or content_type == "application/octet-stream"):
+            resp.close()
+            raise HTTPException(status_code=415, detail="Upstream URL is not a video stream.")
+
+        resp_headers: dict[str, str] = {
+            "Accept-Ranges": resp.headers.get("Accept-Ranges") or "bytes",
+            "Cache-Control": "private, max-age=300",
+        }
+        if resp.headers.get("Content-Length"):
+            resp_headers["Content-Length"] = resp.headers["Content-Length"]
+        if resp.headers.get("Content-Range"):
+            resp_headers["Content-Range"] = resp.headers["Content-Range"]
+        return resp, getattr(resp, "status", 200), content_type, resp_headers
+
+    upstream, status_code, media_type, resp_headers = await asyncio.to_thread(_open_upstream)
+
+    async def stream_chunks():
+        try:
+            while True:
+                if await request.is_disconnected():
+                    break
+                chunk = await asyncio.to_thread(upstream.read, 65536)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            try:
+                upstream.close()
+            except Exception:
+                pass
+
+    return StreamingResponse(
+        stream_chunks(),
+        status_code=status_code,
+        media_type=media_type,
+        headers=resp_headers,
     )
 
 
